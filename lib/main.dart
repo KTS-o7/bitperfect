@@ -1,0 +1,91 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:bitperfect/app.dart';
+import 'package:bitperfect/core/storage/preferences_service.dart';
+import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
+import 'package:bitperfect/features/stats/data/listening_record.dart';
+import 'package:bitperfect/features/playlists/data/playlist.dart';
+
+/// Provider for the PreferencesService, available app-wide.
+final preferencesServiceProvider = Provider<PreferencesService>((ref) {
+  throw UnimplementedError('Must be overridden at startup');
+});
+
+/// Converts a string repeat mode from preferences to the enum.
+RepeatMode _repeatModeFromString(String mode) {
+  return switch (mode) {
+    'all' => RepeatMode.all,
+    'one' => RepeatMode.one,
+    _ => RepeatMode.off,
+  };
+}
+
+void main() {
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+
+      // -- Hive (local storage) initialization --------------------------------
+      await Hive.initFlutter();
+
+      // Register Hive type adapters
+      Hive.registerAdapter(ListeningRecordAdapter());
+      Hive.registerAdapter(AggregatedDayStatsAdapter());
+      Hive.registerAdapter(PlaylistAdapter());
+
+      // -- SharedPreferences initialization -----------------------------------
+      final sharedPrefs = await SharedPreferences.getInstance();
+      final prefsService = PreferencesService(sharedPrefs);
+
+      // -- Flutter error handling ---------------------------------------------
+      FlutterError.onError = (FlutterErrorDetails details) {
+        FlutterError.presentError(details);
+        if (kDebugMode) return;
+      };
+
+      // -- Platform dispatcher error handling (non-Flutter async errors) ------
+      PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+        debugPrint('Platform error: $error\n$stack');
+        return true;
+      };
+
+      // -- Launch the app inside a ProviderScope (Riverpod) -------------------
+      runApp(
+        ProviderScope(
+          overrides: [
+            preferencesServiceProvider.overrideWithValue(prefsService),
+            qualityPreferenceProvider.overrideWith(
+              (ref) => prefsService.quality,
+            ),
+            themeModeProvider.overrideWith((ref) => prefsService.themeMode),
+            shuffleEnabledProvider.overrideWith(
+              (ref) => prefsService.shuffleEnabled,
+            ),
+            repeatModeProvider.overrideWith(
+              (ref) => _repeatModeFromString(prefsService.repeatMode),
+            ),
+            forceQualityProvider.overrideWith(
+              (ref) => prefsService.forceQuality,
+            ),
+            wifiOnlyLosslessProvider.overrideWith(
+              (ref) => prefsService.wifiOnlyLossless,
+            ),
+            bufferDurationProvider.overrideWith(
+              (ref) => prefsService.bufferDurationSeconds,
+            ),
+          ],
+          child: const BitPerfectApp(),
+        ),
+      );
+    },
+    (Object error, StackTrace stack) {
+      debugPrint('Unhandled zone error: $error\n$stack');
+    },
+  );
+}
