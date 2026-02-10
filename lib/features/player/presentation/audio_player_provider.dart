@@ -152,6 +152,13 @@ final playerStateProvider = StateNotifierProvider<PlayerNotifier, PlayerState>((
   );
 });
 
+/// Exposes the rebuffer count for the current track (for Stats for Nerds).
+final rebufferCountProvider = Provider<int>((ref) {
+  // This triggers a read whenever player state changes
+  ref.watch(playerStateProvider);
+  return ref.read(playerStateProvider.notifier).rebufferCount;
+});
+
 /// The playback queue provider. Widgets watch this for the upcoming track list.
 final queueProvider = StateNotifierProvider<QueueNotifier, List<QueueItem>>((
   ref,
@@ -224,6 +231,21 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   /// Whether the player was playing (for tracking pause/resume).
   bool _wasPlaying = false;
 
+  /// Count of rebuffer events (when playback stalls due to empty buffer).
+  int _rebufferCount = 0;
+
+  /// Whether we were playing before a buffering event (to detect rebuffers).
+  bool _wasPlayingBeforeBuffer = false;
+
+  /// Last known position for stall detection.
+  Duration _lastKnownPosition = Duration.zero;
+
+  /// Timer for detecting playback stalls.
+  Timer? _stallDetectionTimer;
+
+  /// Number of consecutive stall checks with no progress.
+  int _stallCheckCount = 0;
+
   // -------------------------------------------------------------------------
   // Initialisation
   // -------------------------------------------------------------------------
@@ -285,6 +307,25 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         if (_lastPositionUpdate == null ||
             now.difference(_lastPositionUpdate!) >= _positionUpdateInterval) {
           _lastPositionUpdate = now;
+
+          // Stall detection: if playing but position unchanged for too long
+          if (state.status == PlaybackState.playing) {
+            if (position == _lastKnownPosition && position != Duration.zero) {
+              _stallCheckCount++;
+              // After 3 checks (~1.5s) with no progress, attempt recovery
+              if (_stallCheckCount >= 3) {
+                debugPrint(
+                  '[BitPerfect] Playback stall detected, attempting recovery',
+                );
+                _stallCheckCount = 0;
+                _attemptStallRecovery();
+              }
+            } else {
+              _stallCheckCount = 0;
+            }
+          }
+          _lastKnownPosition = position;
+
           state = state.copyWith(position: position);
         }
       }),
@@ -332,6 +373,11 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
             state = state.copyWith(status: PlaybackState.loading);
             break;
           case ProcessingState.buffering:
+            // Track rebuffer events (buffering while we were playing)
+            if (_wasPlayingBeforeBuffer) {
+              _rebufferCount++;
+            }
+            _wasPlayingBeforeBuffer = state.status == PlaybackState.playing;
             state = state.copyWith(status: PlaybackState.buffering);
             break;
           case ProcessingState.ready:
@@ -358,12 +404,17 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   // Public API
   // -------------------------------------------------------------------------
 
+  /// Number of rebuffer events for the current track.
+  int get rebufferCount => _rebufferCount;
+
   /// Plays the given [track] immediately, resolving its stream URL first.
   ///
   /// If the preferred quality is unavailable, automatically falls back through
   /// lower tiers (e.g. HI_RES_LOSSLESS → LOSSLESS → HIGH → LOW).
   Future<void> play(Track track) async {
     _retryCount = 0;
+    _rebufferCount = 0; // Reset rebuffer count on new track
+    _wasPlayingBeforeBuffer = false;
     state = state.copyWith(
       status: PlaybackState.loading,
       currentTrack: track,
@@ -459,8 +510,72 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   }
 
   /// Seeks to the given [position] in the current track.
+  ///
+  /// If seeking fails (e.g., due to network issues or expired URL),
+  /// attempts to recover by re-resolving the stream.
   Future<void> seek(Duration position) async {
-    await _player.seek(position);
+    try {
+      await _player.seek(position);
+
+      // If player stopped after seek, try to resume
+      if (_player.playing == false && state.status == PlaybackState.playing) {
+        await _player.play();
+      }
+    } catch (e) {
+      debugPrint('[BitPerfect] Seek failed: $e, attempting recovery');
+
+      // Try to recover by re-playing from the seek position
+      final track = state.currentTrack;
+      if (track != null && mounted) {
+        await _recoverPlayback(track, position);
+      }
+    }
+  }
+
+  /// Attempts to recover playback after a failure.
+  Future<void> _recoverPlayback(Track track, Duration position) async {
+    try {
+      final tier = _qualityRef.read(qualityPreferenceProvider);
+      final manifest = await _repository.reResolve(track.id, tier.apiValue);
+
+      if (!mounted) return;
+
+      state = state.copyWith(manifest: manifest);
+      await _player.setAudioSource(AudioSource.uri(Uri.parse(manifest.url)));
+      await _player.seek(position);
+      _player.play();
+    } catch (e) {
+      if (mounted) {
+        state = state.copyWith(
+          status: PlaybackState.error,
+          errorMessage: 'Playback recovery failed. Please try again.',
+        );
+      }
+    }
+  }
+
+  /// Attempts to recover from a playback stall (UI playing but no audio).
+  Future<void> _attemptStallRecovery() async {
+    final track = state.currentTrack;
+    final position = state.position;
+
+    if (track == null || !mounted) return;
+
+    // First try: just call play() again
+    try {
+      await _player.play();
+
+      // Wait a moment and check if we're making progress
+      await Future.delayed(const Duration(milliseconds: 500));
+      if (_player.position == position) {
+        // Still stalled, try full recovery
+        debugPrint('[BitPerfect] Simple play() failed, doing full recovery');
+        await _recoverPlayback(track, position);
+      }
+    } catch (e) {
+      debugPrint('[BitPerfect] Stall recovery failed: $e');
+      await _recoverPlayback(track, position);
+    }
   }
 
   /// Stops playback and resets the player state.
@@ -870,8 +985,9 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
 
   @override
   void dispose() {
-    // Cancel debounce timer
+    // Cancel timers
     _saveStateDebounceTimer?.cancel();
+    _stallDetectionTimer?.cancel();
 
     // Record final listening session before disposing
     _recordListeningSession();
