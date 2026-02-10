@@ -31,49 +31,26 @@ import 'package:bitperfect/main.dart';
 
 /// Singleton [AudioPlayer] instance from just_audio.
 ///
-/// Configured with custom buffer settings from user preferences.
-/// Buffer duration controls how much audio is pre-loaded before playback starts.
+/// IMPORTANT: This provider must be overridden in main.dart with the
+/// AudioPlayer instance that was initialized with AudioService.
+/// Buffer configuration is set during AudioService.init().
 final audioPlayerProvider = Provider<AudioPlayer>((ref) {
-  final bufferSeconds = ref.watch(bufferDurationProvider);
-  final bufferDuration = Duration(seconds: bufferSeconds);
-
-  // Configure audio loading - this affects how quickly playback starts
-  // minBufferDuration: Minimum buffer before playback can start
-  // maxBufferDuration: Maximum buffer to maintain during playback
-  // bufferForPlaybackDuration: Buffer required to start/resume playback
-  // bufferForPlaybackAfterRebufferDuration: Buffer required after rebuffering
-  final player = AudioPlayer(
-    audioLoadConfiguration: AudioLoadConfiguration(
-      androidLoadControl: AndroidLoadControl(
-        minBufferDuration: Duration(
-          seconds: (bufferSeconds * 0.5).round().clamp(2, 30),
-        ),
-        maxBufferDuration: bufferDuration,
-        bufferForPlaybackDuration: Duration(
-          seconds: (bufferSeconds * 0.1).round().clamp(1, 5),
-        ),
-        bufferForPlaybackAfterRebufferDuration: Duration(
-          seconds: (bufferSeconds * 0.2).round().clamp(2, 10),
-        ),
-        prioritizeTimeOverSizeThresholds: true,
-      ),
-      darwinLoadControl: DarwinLoadControl(
-        preferredForwardBufferDuration: bufferDuration,
-      ),
-    ),
+  // This will be overridden in main.dart
+  throw UnimplementedError(
+    'audioPlayerProvider must be overridden with the AudioService-initialized player',
   );
-
-  ref.onDispose(() => player.dispose());
-  return player;
 });
 
 /// The audio handler that bridges just_audio with audio_service for
 /// media notifications and OS-level transport controls.
+///
+/// IMPORTANT: This provider must be overridden in main.dart with the
+/// handler returned by AudioService.init().
 final audioHandlerProvider = Provider<BitPerfectAudioHandler>((ref) {
-  final player = ref.watch(audioPlayerProvider);
-  final handler = BitPerfectAudioHandler(player);
-  ref.onDispose(() => handler.dispose());
-  return handler;
+  // This will be overridden in main.dart
+  throw UnimplementedError(
+    'audioHandlerProvider must be overridden with the AudioService-initialized handler',
+  );
 });
 
 /// Remote data source for resolving stream URLs.

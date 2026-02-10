@@ -1,13 +1,16 @@
 import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bitperfect/app.dart';
 import 'package:bitperfect/core/storage/preferences_service.dart';
+import 'package:bitperfect/features/player/presentation/audio_handler.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/features/stats/data/listening_record.dart';
 import 'package:bitperfect/features/playlists/data/playlist.dart';
@@ -43,6 +46,43 @@ void main() {
       final sharedPrefs = await SharedPreferences.getInstance();
       final prefsService = PreferencesService(sharedPrefs);
 
+      // -- Audio Service initialization (for background playback) -------------
+      final bufferSeconds = prefsService.bufferDurationSeconds;
+      final bufferDuration = Duration(seconds: bufferSeconds);
+
+      final audioPlayer = AudioPlayer(
+        audioLoadConfiguration: AudioLoadConfiguration(
+          androidLoadControl: AndroidLoadControl(
+            minBufferDuration: Duration(
+              seconds: (bufferSeconds * 0.5).round().clamp(2, 30),
+            ),
+            maxBufferDuration: bufferDuration,
+            bufferForPlaybackDuration: Duration(
+              seconds: (bufferSeconds * 0.1).round().clamp(1, 5),
+            ),
+            bufferForPlaybackAfterRebufferDuration: Duration(
+              seconds: (bufferSeconds * 0.2).round().clamp(2, 10),
+            ),
+            prioritizeTimeOverSizeThresholds: true,
+          ),
+          darwinLoadControl: DarwinLoadControl(
+            preferredForwardBufferDuration: bufferDuration,
+          ),
+        ),
+      );
+
+      final audioHandler = await AudioService.init(
+        builder: () => BitPerfectAudioHandler(audioPlayer),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'com.bitperfect.bitperfect.audio',
+          androidNotificationChannelName: 'BitPerfect Audio',
+          androidNotificationOngoing: true,
+          androidStopForegroundOnPause: true,
+          androidShowNotificationBadge: true,
+          notificationColor: Color(0xFF6750A4),
+        ),
+      );
+
       // -- Flutter error handling ---------------------------------------------
       FlutterError.onError = (FlutterErrorDetails details) {
         FlutterError.presentError(details);
@@ -60,6 +100,9 @@ void main() {
         ProviderScope(
           overrides: [
             preferencesServiceProvider.overrideWithValue(prefsService),
+            // Override audio player and handler with pre-initialized instances
+            audioPlayerProvider.overrideWithValue(audioPlayer),
+            audioHandlerProvider.overrideWithValue(audioHandler),
             qualityPreferenceProvider.overrideWith(
               (ref) => prefsService.quality,
             ),

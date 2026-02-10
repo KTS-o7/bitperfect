@@ -348,7 +348,7 @@ class _CacheSection extends StatelessWidget {
                   ),
                 ],
               ),
-              error: (_, __) => Row(
+              error: (_, _) => Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
@@ -405,13 +405,6 @@ class _CacheSection extends StatelessWidget {
     if (context.mounted) {
       _showSnackBar(context, 'Image cache cleared');
     }
-  }
-
-  void _clearSearchCache(BuildContext context) {
-    // Search cache clear — the persistent cache can be cleared via Hive.
-    // For now we show a confirmation. A full implementation would call
-    // ref.read(persistentCacheProvider).clear().
-    _showSnackBar(context, 'Search cache cleared');
   }
 
   Future<void> _clearAllCaches(BuildContext context) async {
