@@ -14,6 +14,7 @@ import 'package:bitperfect/shared/widgets/cover_art_image.dart';
 
 import 'package:bitperfect/features/library/presentation/favorites_providers.dart';
 import 'package:bitperfect/features/player/presentation/sleep_timer_provider.dart';
+import 'package:bitperfect/features/playlists/presentation/widgets/add_to_playlist_sheet.dart';
 
 import 'audio_player_provider.dart';
 
@@ -350,7 +351,25 @@ class _TrackInfoSection extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(width: 48), // Balance the heart icon
+              // Add to playlist button
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: track != null
+                    ? IconButton(
+                        icon: Icon(
+                          Icons.playlist_add_rounded,
+                          color: colorScheme.onSurfaceVariant,
+                          size: 22,
+                        ),
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          showAddToPlaylistSheet(context, track!);
+                        },
+                        tooltip: 'Add to playlist',
+                      )
+                    : const SizedBox.shrink(),
+              ),
               Flexible(
                 child: Text(
                   track?.title ?? 'No Track',
@@ -362,6 +381,7 @@ class _TrackInfoSection extends ConsumerWidget {
                   textAlign: TextAlign.center,
                 ),
               ),
+              // Favorite button
               SizedBox(
                 width: 48,
                 height: 48,
@@ -380,33 +400,46 @@ class _TrackInfoSection extends ConsumerWidget {
                           HapticFeedback.selectionClick();
                           ref.read(favoritesProvider.notifier).toggle(track!);
                         },
+                        tooltip: isFav
+                            ? 'Remove from favorites'
+                            : 'Add to favorites',
                       )
                     : const SizedBox.shrink(),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          // Artist name
-          Text(
-            track?.primaryArtist ?? 'Unknown Artist',
-            style: textTheme.bodyLarge?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
-          // Album title
-          if (track?.albumTitle != null && track!.albumTitle!.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              track!.albumTitle!,
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+          // Artist name (tappable to go to artist)
+          GestureDetector(
+            onTap: track != null && track!.artists.isNotEmpty
+                ? () => context.push('/artist/${track!.artists.first.id}')
+                : null,
+            child: Text(
+              track?.primaryArtist ?? 'Unknown Artist',
+              style: textTheme.bodyLarge?.copyWith(
+                color: colorScheme.onSurfaceVariant,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
+            ),
+          ),
+          // Album title (tappable to go to album)
+          if (track?.albumTitle != null && track!.albumTitle!.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            GestureDetector(
+              onTap: track?.albumId != null
+                  ? () => context.push('/album/${track!.albumId}')
+                  : null,
+              child: Text(
+                track!.albumTitle!,
+                style: textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
         ],
@@ -419,11 +452,22 @@ class _TrackInfoSection extends ConsumerWidget {
 // Seekbar with buffer overlay and time labels
 // ---------------------------------------------------------------------------
 
-class _SeekbarSection extends ConsumerWidget {
+class _SeekbarSection extends ConsumerStatefulWidget {
   const _SeekbarSection();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SeekbarSection> createState() => _SeekbarSectionState();
+}
+
+class _SeekbarSectionState extends ConsumerState<_SeekbarSection> {
+  /// Whether user is currently dragging the slider.
+  bool _isDragging = false;
+
+  /// The position shown while dragging (for instant feedback).
+  double _dragValue = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
@@ -434,12 +478,24 @@ class _SeekbarSection extends ConsumerWidget {
       playerStateProvider.select((s) => s.bufferedPosition),
     );
 
-    final positionMs = position.inMilliseconds.toDouble();
+    // Ensure duration is valid (at least 1ms to avoid division by zero)
     final durationMs = duration.inMilliseconds.toDouble().clamp(
       1,
       double.infinity,
     );
-    final bufferedMs = buffered.inMilliseconds.toDouble();
+    final positionMs = position.inMilliseconds.toDouble().clamp(0, durationMs);
+    final bufferedMs = buffered.inMilliseconds.toDouble().clamp(0, durationMs);
+
+    // Use drag value while dragging, otherwise use actual position
+    final displayValue = _isDragging ? _dragValue : (positionMs / durationMs);
+    final displayPosition = _isDragging
+        ? Duration(milliseconds: (_dragValue * durationMs).round())
+        : position;
+
+    // Calculate remaining time (ensure it's not negative)
+    final remaining = duration > displayPosition
+        ? duration - displayPosition
+        : Duration.zero;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -447,41 +503,73 @@ class _SeekbarSection extends ConsumerWidget {
         children: [
           // Seekbar with buffer underlay
           SizedBox(
-            height: 24,
+            height: 32,
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Buffer progress track
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 4,
-                    thumbShape: SliderComponentShape.noThumb,
-                    overlayShape: SliderComponentShape.noOverlay,
-                    activeTrackColor: colorScheme.primary.withValues(
-                      alpha: 0.25,
+                // Buffer progress track (background layer)
+                Positioned.fill(
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 4,
+                      thumbShape: SliderComponentShape.noThumb,
+                      overlayShape: SliderComponentShape.noOverlay,
+                      activeTrackColor: colorScheme.primary.withValues(
+                        alpha: 0.3,
+                      ),
+                      inactiveTrackColor: colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.15),
+                      trackShape: const RoundedRectSliderTrackShape(),
                     ),
-                    inactiveTrackColor: colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.12,
+                    child: Slider(
+                      value: (bufferedMs / durationMs).clamp(0.0, 1.0),
+                      onChanged: null,
                     ),
-                  ),
-                  child: Slider(
-                    value: (bufferedMs / durationMs).clamp(0.0, 1.0),
-                    onChanged: null,
                   ),
                 ),
-                // Active seekbar
-                SliderTheme(
-                  data: SliderTheme.of(
-                    context,
-                  ).copyWith(inactiveTrackColor: Colors.transparent),
-                  child: Slider(
-                    value: (positionMs / durationMs).clamp(0.0, 1.0),
-                    onChanged: (value) {
-                      final newPosition = Duration(
-                        milliseconds: (value * durationMs).round(),
-                      );
-                      ref.read(playerStateProvider.notifier).seek(newPosition);
-                    },
+                // Active seekbar (interactive layer)
+                Positioned.fill(
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 4,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 6,
+                        pressedElevation: 4,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 16,
+                      ),
+                      activeTrackColor: colorScheme.primary,
+                      inactiveTrackColor: Colors.transparent,
+                      thumbColor: colorScheme.primary,
+                      overlayColor: colorScheme.primary.withValues(alpha: 0.2),
+                      trackShape: const RoundedRectSliderTrackShape(),
+                    ),
+                    child: Slider(
+                      value: displayValue.clamp(0.0, 1.0),
+                      onChangeStart: (value) {
+                        setState(() {
+                          _isDragging = true;
+                          _dragValue = value;
+                        });
+                      },
+                      onChanged: (value) {
+                        setState(() {
+                          _dragValue = value;
+                        });
+                      },
+                      onChangeEnd: (value) {
+                        final newPosition = Duration(
+                          milliseconds: (value * durationMs).round(),
+                        );
+                        ref
+                            .read(playerStateProvider.notifier)
+                            .seek(newPosition);
+                        setState(() {
+                          _isDragging = false;
+                        });
+                      },
+                    ),
                   ),
                 ),
               ],
@@ -493,10 +581,17 @@ class _SeekbarSection extends ConsumerWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(_formatDuration(position), style: textTheme.labelSmall),
                 Text(
-                  '-${_formatDuration(duration - position)}',
-                  style: textTheme.labelSmall,
+                  _formatDuration(displayPosition),
+                  style: textTheme.labelSmall?.copyWith(
+                    fontFeatures: [const FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  '-${_formatDuration(remaining)}',
+                  style: textTheme.labelSmall?.copyWith(
+                    fontFeatures: [const FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
@@ -507,7 +602,8 @@ class _SeekbarSection extends ConsumerWidget {
   }
 
   String _formatDuration(Duration d) {
-    final totalSeconds = d.inSeconds.abs();
+    if (d.isNegative) return '0:00';
+    final totalSeconds = d.inSeconds;
     final minutes = totalSeconds ~/ 60;
     final seconds = totalSeconds % 60;
     return '$minutes:${seconds.toString().padLeft(2, '0')}';

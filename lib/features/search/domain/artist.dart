@@ -32,11 +32,21 @@ class Artist {
 
   /// Parses an [Artist] from a JSON map.
   factory Artist.fromJson(Map<String, dynamic> json) {
+    // Handle both int and num for numeric fields
+    int parseId(dynamic value) {
+      if (value == null) return 0;
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      return 0;
+    }
+
     return Artist(
-      id: json['id'] as int,
-      name: json['name'] as String,
-      pictureId: json['picture'] as String?,
-      popularity: json['popularity'] as int?,
+      id: parseId(json['id']),
+      name: json['name']?.toString() ?? 'Unknown Artist',
+      pictureId: json['picture']?.toString(),
+      popularity: json['popularity'] != null
+          ? parseId(json['popularity'])
+          : null,
       roles: (json['roles'] as List<dynamic>?)
           ?.map((r) => r.toString())
           .toList(),

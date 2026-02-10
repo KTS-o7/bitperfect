@@ -62,16 +62,31 @@ class Album {
     // The primary artist can be a nested object or absent.
     final artistJson = json['artist'] as Map<String, dynamic>?;
 
+    // Handle both int and num for numeric fields (API may return either)
+    int parseId(dynamic value) {
+      if (value == null) return 0;
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      return 0;
+    }
+
+    int? parseNullableId(dynamic value) {
+      if (value == null) return null;
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      return null;
+    }
+
     return Album(
-      id: json['id'] as int,
-      title: json['title'] as String,
-      artistName: artistJson?['name'] as String?,
-      artistId: artistJson?['id'] as int?,
-      coverArtId: json['cover'] as String?,
-      numberOfTracks: (json['numberOfTracks'] as int?) ?? 0,
-      releaseDate: json['releaseDate'] as String?,
-      duration: json['duration'] as int?,
-      audioQuality: json['audioQuality'] as String?,
+      id: parseId(json['id']),
+      title: json['title']?.toString() ?? 'Unknown Album',
+      artistName: artistJson?['name']?.toString(),
+      artistId: parseNullableId(artistJson?['id']),
+      coverArtId: json['cover']?.toString(),
+      numberOfTracks: parseId(json['numberOfTracks']),
+      releaseDate: json['releaseDate']?.toString(),
+      duration: parseNullableId(json['duration']),
+      audioQuality: json['audioQuality']?.toString(),
       explicit: (json['explicit'] as bool?) ?? false,
     );
   }

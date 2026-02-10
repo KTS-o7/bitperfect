@@ -37,13 +37,16 @@ class AlbumDetailPage extends ConsumerWidget {
     return albumAsync.when(
       data: (detail) => _AlbumDetailContent(detail: detail),
       loading: () => _LoadingState(albumId: albumId),
-      error: (error, stack) => Scaffold(
-        appBar: AppBar(),
-        body: ErrorDisplay(
-          message: 'Failed to load album.',
-          onRetry: () => ref.invalidate(albumDetailProvider(id)),
-        ),
-      ),
+      error: (error, stack) {
+        debugPrint('[BitPerfect] Album load error: $error\n$stack');
+        return Scaffold(
+          appBar: AppBar(),
+          body: ErrorDisplay(
+            message: 'Failed to load album.\n\n$error',
+            onRetry: () => ref.invalidate(albumDetailProvider(id)),
+          ),
+        );
+      },
     );
   }
 }

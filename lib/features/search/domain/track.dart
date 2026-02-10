@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'artist.dart';
 
 /// Represents a single music track.
@@ -79,24 +81,51 @@ class Track {
     final rawArtists = json['artists'] as List<dynamic>?;
     if (rawArtists != null) {
       for (final a in rawArtists) {
-        artistsList.add(Artist.fromJson(a as Map<String, dynamic>));
+        if (a is Map<String, dynamic>) {
+          artistsList.add(Artist.fromJson(a));
+        }
       }
     }
 
     // Parse the inline album reference.
     final albumJson = json['album'] as Map<String, dynamic>?;
 
+    // Handle both int and num for numeric fields (API may return either)
+    int parseId(dynamic value) {
+      if (value == null) return 0;
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      return 0;
+    }
+
+    final trackTitle = json['title']?.toString() ?? 'Unknown Track';
+    final albumTitle = albumJson?['title']?.toString();
+
+    // Debug: log if album info is missing
+    if (albumTitle == null && albumJson != null) {
+      debugPrint(
+        '[BitPerfect] Track "$trackTitle" has album json but no title: $albumJson',
+      );
+    }
+    if (albumJson == null) {
+      debugPrint(
+        '[BitPerfect] Track "$trackTitle" has NO album json. Full json keys: ${json.keys.toList()}',
+      );
+    }
+
     return Track(
-      id: json['id'] as int,
-      title: json['title'] as String,
-      duration: json['duration'] as int,
+      id: parseId(json['id']),
+      title: trackTitle,
+      duration: parseId(json['duration']),
       artists: artistsList,
-      albumTitle: albumJson?['title'] as String?,
-      albumId: albumJson?['id'] as int?,
-      coverArtId: albumJson?['cover'] as String?,
-      trackNumber: json['trackNumber'] as int?,
+      albumTitle: albumTitle,
+      albumId: albumJson?['id'] != null ? parseId(albumJson!['id']) : null,
+      coverArtId: albumJson?['cover']?.toString(),
+      trackNumber: json['trackNumber'] != null
+          ? parseId(json['trackNumber'])
+          : null,
       explicit: (json['explicit'] as bool?) ?? false,
-      audioQuality: json['audioQuality'] as String?,
+      audioQuality: json['audioQuality']?.toString(),
     );
   }
 
@@ -132,6 +161,5 @@ class Track {
   int get hashCode => id.hashCode;
 
   @override
-  String toString() =>
-      'Track(id: $id, title: $title, artist: $primaryArtist)';
+  String toString() => 'Track(id: $id, title: $title, artist: $primaryArtist)';
 }
