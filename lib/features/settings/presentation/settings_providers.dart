@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:bitperfect/core/network/failover_client.dart';
 import 'package:bitperfect/features/search/presentation/search_providers.dart';
@@ -7,11 +10,12 @@ import 'package:bitperfect/features/search/presentation/search_providers.dart';
 // Cache size estimation
 // ---------------------------------------------------------------------------
 
-/// Estimated sizes of various application caches.
+/// Measured sizes of various application caches.
 class CacheSizes {
   const CacheSizes({
     this.imageCacheMB = 0.0,
     this.searchCacheMB = 0.0,
+    this.tempCacheMB = 0.0,
   });
 
   /// Estimated image cache size in megabytes.
@@ -20,29 +24,28 @@ class CacheSizes {
   /// Estimated search result cache size in megabytes.
   final double searchCacheMB;
 
+  /// Temp/cache directory size in megabytes (includes audio buffers).
+  final double tempCacheMB;
+
   /// Total estimated cache size in megabytes.
-  double get totalMB => imageCacheMB + searchCacheMB;
+  double get totalMB => imageCacheMB + searchCacheMB + tempCacheMB;
 
   /// Human-readable total size string.
-  String get formattedTotal {
-    if (totalMB < 1) return '${(totalMB * 1024).toStringAsFixed(0)} KB';
-    return '${totalMB.toStringAsFixed(1)} MB';
-  }
+  String get formattedTotal => _formatMB(totalMB);
 
   /// Human-readable image cache size.
-  String get formattedImageCache {
-    if (imageCacheMB < 1) {
-      return '${(imageCacheMB * 1024).toStringAsFixed(0)} KB';
-    }
-    return '${imageCacheMB.toStringAsFixed(1)} MB';
-  }
+  String get formattedImageCache => _formatMB(imageCacheMB);
 
   /// Human-readable search cache size.
-  String get formattedSearchCache {
-    if (searchCacheMB < 1) {
-      return '${(searchCacheMB * 1024).toStringAsFixed(0)} KB';
-    }
-    return '${searchCacheMB.toStringAsFixed(1)} MB';
+  String get formattedSearchCache => _formatMB(searchCacheMB);
+
+  /// Human-readable temp cache size.
+  String get formattedTempCache => _formatMB(tempCacheMB);
+
+  String _formatMB(double mb) {
+    if (mb < 1) return '${(mb * 1024).toStringAsFixed(0)} KB';
+    if (mb >= 1024) return '${(mb / 1024).toStringAsFixed(2)} GB';
+    return '${mb.toStringAsFixed(1)} MB';
   }
 }
 
@@ -50,20 +53,44 @@ class CacheSizes {
 // Providers
 // ---------------------------------------------------------------------------
 
-/// Provides estimated cache sizes.
-///
-/// These are rough estimates since exact disk usage of image caches is
-/// platform-specific and not always easily queryable.
-final cacheSizeProvider = Provider<CacheSizes>((ref) {
-  // The cached_network_image package manages its own disk cache.
-  // We provide a rough estimate; the exact size can be obtained via
-  // DefaultCacheManager().store.getFileCount() but that is async and
-  // platform-dependent. For the settings UI, we show a best-effort estimate.
-  return const CacheSizes(
-    imageCacheMB: 0.0, // Will be populated by an async init if needed.
+/// Provides measured cache sizes (async).
+final cacheSizeProvider = FutureProvider<CacheSizes>((ref) async {
+  double tempCacheMB = 0.0;
+
+  try {
+    final cacheDir = await getTemporaryDirectory();
+    if (cacheDir.existsSync()) {
+      tempCacheMB = await _getDirectorySizeMB(cacheDir);
+    }
+  } catch (_) {
+    // Ignore errors
+  }
+
+  return CacheSizes(
+    imageCacheMB: 0.0, // Included in tempCacheMB
     searchCacheMB: 0.0,
+    tempCacheMB: tempCacheMB,
   );
 });
+
+/// Calculate total size of a directory in MB.
+Future<double> _getDirectorySizeMB(Directory dir) async {
+  int totalBytes = 0;
+  try {
+    await for (final entity in dir.list(recursive: true, followLinks: false)) {
+      if (entity is File) {
+        try {
+          totalBytes += await entity.length();
+        } catch (_) {
+          // Skip files we can't read
+        }
+      }
+    }
+  } catch (_) {
+    // Ignore errors
+  }
+  return totalBytes / (1024 * 1024);
+}
 
 /// Provides a snapshot of the health status for all server instances.
 ///

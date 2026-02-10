@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -259,7 +262,7 @@ class _CacheSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cacheSizes = ref.watch(cacheSizeProvider);
+    final cacheSizesAsync = ref.watch(cacheSizeProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
     return Card(
@@ -270,46 +273,100 @@ class _CacheSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Cache size display.
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Image Cache',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: colorScheme.onSurfaceVariant,
+            cacheSizesAsync.when(
+              data: (cacheSizes) => Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Cache Size',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        cacheSizes.formattedTempCache,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: cacheSizes.tempCacheMB > 100
+                              ? colorScheme.error
+                              : colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Text(
-                  cacheSizes.formattedImageCache,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
+                  if (cacheSizes.tempCacheMB > 50) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: colorScheme.errorContainer.withValues(
+                          alpha: 0.3,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 16,
+                            color: colorScheme.error,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Cache is large. Consider clearing to free space.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colorScheme.onErrorContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              loading: () => Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Cache Size',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Search Cache',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: colorScheme.onSurfaceVariant,
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                ),
-                Text(
-                  cacheSizes.formattedSearchCache,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
+                ],
+              ),
+              error: (_, __) => Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Cache Size',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                  Text(
+                    'Unknown',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             const SizedBox(height: 16),
@@ -326,15 +383,14 @@ class _CacheSection extends StatelessWidget {
                   icon: const Icon(Icons.image_outlined, size: 18),
                   label: const Text('Clear Images'),
                 ),
-                OutlinedButton.icon(
-                  onPressed: () => _clearSearchCache(context),
-                  icon: const Icon(Icons.search_off_outlined, size: 18),
-                  label: const Text('Clear Search'),
-                ),
                 FilledButton.tonalIcon(
-                  onPressed: () => _clearAllCaches(context),
+                  onPressed: () async {
+                    await _clearAllCaches(context);
+                    // Refresh the cache size
+                    ref.invalidate(cacheSizeProvider);
+                  },
                   icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                  label: const Text('Clear All'),
+                  label: const Text('Clear All Cache'),
                 ),
               ],
             ),
@@ -344,9 +400,11 @@ class _CacheSection extends StatelessWidget {
     );
   }
 
-  void _clearImageCache(BuildContext context) {
-    DefaultCacheManager().emptyCache();
-    _showSnackBar(context, 'Image cache cleared');
+  Future<void> _clearImageCache(BuildContext context) async {
+    await DefaultCacheManager().emptyCache();
+    if (context.mounted) {
+      _showSnackBar(context, 'Image cache cleared');
+    }
   }
 
   void _clearSearchCache(BuildContext context) {
@@ -356,9 +414,39 @@ class _CacheSection extends StatelessWidget {
     _showSnackBar(context, 'Search cache cleared');
   }
 
-  void _clearAllCaches(BuildContext context) {
-    DefaultCacheManager().emptyCache();
-    _showSnackBar(context, 'All caches cleared');
+  Future<void> _clearAllCaches(BuildContext context) async {
+    // Clear image cache
+    await DefaultCacheManager().emptyCache();
+
+    // Clear app cache directory (includes ExoPlayer cache)
+    try {
+      final cacheDir = await getTemporaryDirectory();
+      if (cacheDir.existsSync()) {
+        await _deleteDirectoryContents(cacheDir);
+      }
+    } catch (e) {
+      debugPrint('[BitPerfect] Error clearing cache dir: $e');
+    }
+
+    if (context.mounted) {
+      _showSnackBar(context, 'All caches cleared');
+    }
+  }
+
+  Future<void> _deleteDirectoryContents(Directory dir) async {
+    if (dir.existsSync()) {
+      await for (final entity in dir.list(recursive: false)) {
+        try {
+          if (entity is File) {
+            await entity.delete();
+          } else if (entity is Directory) {
+            await entity.delete(recursive: true);
+          }
+        } catch (e) {
+          // Ignore errors for files in use
+        }
+      }
+    }
   }
 
   void _showSnackBar(BuildContext context, String message) {
