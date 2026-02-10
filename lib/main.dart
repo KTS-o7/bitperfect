@@ -71,17 +71,27 @@ void main() {
         ),
       );
 
-      final audioHandler = await AudioService.init(
-        builder: () => BitPerfectAudioHandler(audioPlayer),
-        config: const AudioServiceConfig(
-          androidNotificationChannelId: 'com.bitperfect.bitperfect.audio',
-          androidNotificationChannelName: 'BitPerfect Audio',
-          androidNotificationOngoing: true,
-          androidStopForegroundOnPause: true,
-          androidShowNotificationBadge: true,
-          notificationColor: Color(0xFF6750A4),
-        ),
-      );
+      BitPerfectAudioHandler audioHandler;
+      try {
+        debugPrint('[BitPerfect] Initializing AudioService...');
+        audioHandler = await AudioService.init<BitPerfectAudioHandler>(
+          builder: () => BitPerfectAudioHandler(audioPlayer),
+          config: AudioServiceConfig(
+            androidNotificationChannelId: 'com.bitperfect.bitperfect.audio',
+            androidNotificationChannelName: 'BitPerfect Audio',
+            androidNotificationOngoing: false,
+            androidStopForegroundOnPause: false,
+            androidShowNotificationBadge: true,
+            notificationColor: const Color(0xFF6750A4),
+          ),
+        );
+        debugPrint('[BitPerfect] AudioService initialized successfully');
+      } catch (e, stack) {
+        debugPrint('[BitPerfect] AudioService.init failed: $e');
+        debugPrint('[BitPerfect] Stack: $stack');
+        // Fallback: create handler without AudioService (no background playback)
+        audioHandler = BitPerfectAudioHandler(audioPlayer);
+      }
 
       // -- Flutter error handling ---------------------------------------------
       FlutterError.onError = (FlutterErrorDetails details) {
