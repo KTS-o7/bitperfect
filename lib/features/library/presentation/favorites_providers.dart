@@ -32,6 +32,11 @@ class FavoritesNotifier extends StateNotifier<FavoritesState> {
 
   bool isFavorite(int trackId) => state.favoriteIds.contains(trackId);
 
+  /// Refreshes the favorites list from the repository.
+  Future<void> refresh() async {
+    await _loadFavorites();
+  }
+
   /// Toggles the favorite status of a track.
   ///
   /// Returns `true` if the operation succeeded, `false` if it failed.

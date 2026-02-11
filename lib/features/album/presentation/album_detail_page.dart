@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
@@ -181,8 +182,17 @@ class _AlbumDetailContent extends ConsumerWidget {
               ),
               title: const Text('Play next'),
               onTap: () {
+                HapticFeedback.lightImpact();
+                final messenger = ScaffoldMessenger.of(context);
                 Navigator.pop(context);
                 ref.read(queueProvider.notifier).playNext(track);
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text('Playing "${track.title}" next'),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
               },
             ),
             ListTile(
@@ -192,12 +202,15 @@ class _AlbumDetailContent extends ConsumerWidget {
               ),
               title: const Text('Add to queue'),
               onTap: () {
+                HapticFeedback.lightImpact();
+                final messenger = ScaffoldMessenger.of(context);
                 Navigator.pop(context);
                 ref.read(queueProvider.notifier).addToQueue(track);
-                ScaffoldMessenger.of(context).showSnackBar(
+                messenger.showSnackBar(
                   SnackBar(
                     content: Text('Added "${track.title}" to queue'),
                     behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 2),
                   ),
                 );
               },

@@ -17,49 +17,59 @@ class HomePage extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // App bar with greeting
-          SliverAppBar(
-            floating: true,
-            title: Text(
-              _getGreeting(),
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w600,
+      body: RefreshIndicator(
+        onRefresh: () => _onRefresh(ref),
+        child: CustomScrollView(
+          slivers: [
+            // App bar with greeting
+            SliverAppBar(
+              floating: true,
+              title: Text(
+                _getGreeting(),
+                style: textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.search_rounded),
-                tooltip: 'Search',
-                onPressed: () => context.go('/search'),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-
-          // Content
-          SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Jump Back In (recent albums)
-                const JumpBackIn(),
-
-                // Top Artists
-                _TopArtistsSection(),
-
-                // Recently Played
-                _RecentlyPlayedSection(),
-
-                // Bottom padding for mini player
-                const SizedBox(height: 100),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.search_rounded),
+                  tooltip: 'Search',
+                  onPressed: () => context.go('/search'),
+                ),
+                const SizedBox(width: 8),
               ],
             ),
-          ),
-        ],
-      ),
+
+            // Content
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Jump Back In (recent albums)
+                  const JumpBackIn(),
+
+                  // Top Artists
+                  _TopArtistsSection(),
+
+                  // Recently Played
+                  _RecentlyPlayedSection(),
+
+                  // Bottom padding for mini player
+                  const SizedBox(height: 100),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ), // RefreshIndicator
     );
+  }
+
+  Future<void> _onRefresh(WidgetRef ref) async {
+    ref.invalidate(listeningStatsProvider);
+    ref.invalidate(historyProvider);
+    // Wait for rebuild
+    await Future.delayed(const Duration(milliseconds: 100));
   }
 
   String _getGreeting() {
@@ -101,7 +111,33 @@ class _TopArtistsSection extends ConsumerWidget {
         ),
       ),
       data: (stats) {
-        if (stats.topArtists.isEmpty) return const SizedBox.shrink();
+        if (stats.topArtists.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.music_note_rounded,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Your top artists will appear here as you listen to music',
+                      style: TextStyle(color: colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
 
         final topArtists = stats.topArtists.take(10).toList();
 
@@ -158,49 +194,56 @@ class _TopArtistChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 80,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        child: Column(
-          children: [
-            // Circular avatar
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onPrimaryContainer,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 80,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            children: [
+              // Circular avatar
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    name.isNotEmpty ? name[0].toUpperCase() : '?',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onPrimaryContainer,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-            ),
-            Text(
-              '$playCount plays',
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 10,
-                color: colorScheme.onSurfaceVariant,
+              const SizedBox(height: 8),
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+              Text(
+                '$playCount plays',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

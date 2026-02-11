@@ -72,129 +72,133 @@ class _MiniPlayerContent extends ConsumerWidget {
     final progress = ref.watch(playerStateProvider.select((s) => s.progress));
     final manifest = ref.watch(playerStateProvider.select((s) => s.manifest));
 
-    return GestureDetector(
-      onTap: () => context.push('/now-playing'),
-      child: Container(
-        height: 64,
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainer,
-          border: Border(
-            top: BorderSide(color: colorScheme.outlineVariant, width: 0.5),
+    return Material(
+      color: colorScheme.surfaceContainer,
+      child: InkWell(
+        onTap: () => context.push('/now-playing'),
+        child: Container(
+          height: 64,
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: colorScheme.outlineVariant, width: 0.5),
+            ),
           ),
-        ),
-        child: Column(
-          children: [
-            // Main content row
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    // -- Artwork (48x48 with rounded corners) -----------------
-                    CoverArtImage(
-                      coverArtId: track.coverArtId,
-                      size: 48,
-                      borderRadius: 8,
-                    ),
-                    const SizedBox(width: 12),
+          child: Column(
+            children: [
+              // Main content row
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      // -- Artwork (48x48 with rounded corners) -----------------
+                      CoverArtImage(
+                        coverArtId: track.coverArtId,
+                        size: 48,
+                        borderRadius: 8,
+                      ),
+                      const SizedBox(width: 12),
 
-                    // -- Title + artist ----------------------------------------
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      // -- Title + artist ----------------------------------------
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              track.title,
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              track.primaryArtist,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Quality badge for audiophiles
+                      if (manifest != null) ...[
+                        _MiniQualityBadge(manifest: manifest),
+                        const SizedBox(width: 4),
+                      ],
+
+                      // -- Transport controls: skip prev, play/pause, skip next ----
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            track.title,
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
+                          IconButton(
+                            icon: const Icon(
+                              Icons.skip_previous_rounded,
+                              size: 24,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            onPressed: () {
+                              ref
+                                  .read(playerStateProvider.notifier)
+                                  .skipToPrevious();
+                            },
+                            tooltip: 'Previous',
+                            visualDensity: VisualDensity.compact,
                           ),
-                          const SizedBox(height: 1),
-                          Text(
-                            track.primaryArtist,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                          IconButton(
+                            icon: Icon(
+                              isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 28,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            onPressed: () {
+                              if (isPlaying) {
+                                ref.read(playerStateProvider.notifier).pause();
+                              } else {
+                                ref.read(playerStateProvider.notifier).resume();
+                              }
+                            },
+                            tooltip: isPlaying ? 'Pause' : 'Play',
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.skip_next_rounded, size: 24),
+                            onPressed: () {
+                              ref
+                                  .read(playerStateProvider.notifier)
+                                  .skipToNext();
+                            },
+                            tooltip: 'Next',
+                            visualDensity: VisualDensity.compact,
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Quality badge for audiophiles
-                    if (manifest != null) ...[
-                      _MiniQualityBadge(manifest: manifest),
-                      const SizedBox(width: 4),
                     ],
-
-                    // -- Transport controls: skip prev, play/pause, skip next ----
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.skip_previous_rounded,
-                            size: 24,
-                          ),
-                          onPressed: () {
-                            ref
-                                .read(playerStateProvider.notifier)
-                                .skipToPrevious();
-                          },
-                          tooltip: 'Previous',
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            size: 28,
-                          ),
-                          onPressed: () {
-                            if (isPlaying) {
-                              ref.read(playerStateProvider.notifier).pause();
-                            } else {
-                              ref.read(playerStateProvider.notifier).resume();
-                            }
-                          },
-                          tooltip: isPlaying ? 'Pause' : 'Play',
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.skip_next_rounded, size: 24),
-                          onPressed: () {
-                            ref.read(playerStateProvider.notifier).skipToNext();
-                          },
-                          tooltip: 'Next',
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
 
-            // -- Thin progress bar at the very bottom -------------------------
-            RepaintBoundary(
-              child: SizedBox(
-                height: 2,
-                child: LinearProgressIndicator(
-                  value: progress,
-                  backgroundColor: Colors.transparent,
-                  color: colorScheme.primary,
+              // -- Thin progress bar at the very bottom -------------------------
+              RepaintBoundary(
+                child: SizedBox(
+                  height: 2,
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    backgroundColor: Colors.transparent,
+                    color: colorScheme.primary,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
+            ],
+          ), // Column
+        ), // Container
+      ), // InkWell
+    ); // Material
   }
 }
 
@@ -213,22 +217,30 @@ class _MiniQualityBadge extends StatelessWidget {
     final tier = QualityTier.fromApiValue(manifest.qualityTier);
     final isLossless = tier?.isLossless ?? false;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: BoxDecoration(
-        color: isLossless
-            ? const Color(0xFFFFD54F).withValues(alpha: 0.2)
-            : colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        tier?.shortLabel ?? '',
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w600,
+    final label = tier?.shortLabel ?? '';
+    final semanticLabel = isLossless
+        ? 'Lossless quality'
+        : 'Audio quality: $label';
+
+    return Semantics(
+      label: semanticLabel,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        decoration: BoxDecoration(
           color: isLossless
-              ? const Color(0xFFFFD54F)
-              : colorScheme.onSurfaceVariant,
+              ? const Color(0xFFFFD54F).withValues(alpha: 0.2)
+              : colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w600,
+            color: isLossless
+                ? const Color(0xFFFFD54F)
+                : colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

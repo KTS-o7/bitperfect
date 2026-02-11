@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -67,61 +69,96 @@ class HistoryPage extends ConsumerWidget {
             ),
         ],
       ),
-      body: entries.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(historyProvider.notifier).refresh(),
+        child: entries.isEmpty
+            ? ListView(
+                // Use ListView for pull-to-refresh on empty state
                 children: [
-                  Icon(
-                    Icons.history_rounded,
-                    size: 64,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No play history',
-                    style: textTheme.titleMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.6,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 64,
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No play history',
+                            style: textTheme.titleMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tracks you play will appear here',
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tracks you play will appear here',
-                    style: textTheme.bodySmall,
-                  ),
                 ],
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.only(top: 4, bottom: 80),
+                itemExtent: 64,
+                itemCount: entries.length,
+                itemBuilder: (context, index) {
+                  final entry = entries[index];
+                  return TrackTile(
+                    track: entry.track,
+                    onTap: () {
+                      ref.read(playerStateProvider.notifier).play(entry.track);
+                    },
+                    trailing: _TimeAgo(playedAt: entry.playedAt),
+                  );
+                },
               ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.only(top: 4, bottom: 80),
-              itemExtent: 64,
-              itemCount: entries.length,
-              itemBuilder: (context, index) {
-                final entry = entries[index];
-                return TrackTile(
-                  track: entry.track,
-                  onTap: () {
-                    ref.read(playerStateProvider.notifier).play(entry.track);
-                  },
-                  trailing: _TimeAgo(playedAt: entry.playedAt),
-                );
-              },
-            ),
+      ), // RefreshIndicator
     );
   }
 }
 
-class _TimeAgo extends StatelessWidget {
+class _TimeAgo extends StatefulWidget {
   const _TimeAgo({required this.playedAt});
 
   final DateTime playedAt;
+
+  @override
+  State<_TimeAgo> createState() => _TimeAgoState();
+}
+
+class _TimeAgoState extends State<_TimeAgo> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Refresh every minute to update "X minutes ago" labels
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final now = DateTime.now();
-    final diff = now.difference(playedAt);
+    final diff = now.difference(widget.playedAt);
 
     String label;
     if (diff.inMinutes < 1) {
@@ -133,7 +170,7 @@ class _TimeAgo extends StatelessWidget {
     } else if (diff.inDays < 7) {
       label = '${diff.inDays}d ago';
     } else {
-      label = DateFormat.MMMd().format(playedAt);
+      label = DateFormat.MMMd().format(widget.playedAt);
     }
 
     return Text(

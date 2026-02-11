@@ -65,6 +65,11 @@ class HistoryNotifier extends StateNotifier<List<HistoryEntry>> {
     await _repository.clear();
     state = [];
   }
+
+  /// Refreshes the history list from the repository.
+  Future<void> refresh() async {
+    await _load();
+  }
 }
 
 /// The main history state provider.

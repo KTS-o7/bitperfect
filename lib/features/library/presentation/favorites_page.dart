@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:bitperfect/features/library/presentation/favorites_providers.dart';
@@ -41,89 +42,103 @@ class FavoritesPage extends ConsumerWidget {
             ),
         ],
       ),
-      body: favState.tracks.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(favoritesProvider.notifier).refresh(),
+        child: favState.tracks.isEmpty
+            ? ListView(
+                // Use ListView for pull-to-refresh on empty state
                 children: [
-                  Icon(
-                    Icons.favorite_border_rounded,
-                    size: 64,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No favorites yet',
-                    style: textTheme.titleMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.6,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.favorite_border_rounded,
+                            size: 64,
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No favorites yet',
+                            style: textTheme.titleMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tap the heart icon on any track to save it',
+                            style: textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tap the heart icon on any track to save it',
-                    style: textTheme.bodySmall,
                   ),
                 ],
-              ),
-            )
-          : CustomScrollView(
-              slivers: [
-                // Jump Back In section at the top
-                const SliverToBoxAdapter(child: JumpBackIn()),
-                // Favorites header
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: Text(
-                      'YOUR FAVORITES',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.2,
-                        color: colorScheme.onSurfaceVariant,
+              )
+            : CustomScrollView(
+                slivers: [
+                  // Jump Back In section at the top
+                  const SliverToBoxAdapter(child: JumpBackIn()),
+                  // Favorites header
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Text(
+                        'YOUR FAVORITES',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.2,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                // Favorites list
-                SliverFixedExtentList(
-                  itemExtent: 64,
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final track = favState.tracks[index];
-                    return TrackTile(
-                      track: track,
-                      onTap: () {
-                        ref.read(playerStateProvider.notifier).play(track);
-                      },
-                      trailing: IconButton(
-                        icon: const Icon(
-                          Icons.favorite_rounded,
-                          color: Colors.red,
-                        ),
-                        onPressed: () async {
-                          final success = await ref
-                              .read(favoritesProvider.notifier)
-                              .toggle(track);
-                          if (!success && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Failed to remove from favorites',
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          }
+                  // Favorites list
+                  SliverFixedExtentList(
+                    itemExtent: 64,
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final track = favState.tracks[index];
+                      return TrackTile(
+                        track: track,
+                        onTap: () {
+                          ref.read(playerStateProvider.notifier).play(track);
                         },
-                      ),
-                    );
-                  }, childCount: favState.tracks.length),
-                ),
-                // Bottom padding
-                const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
-              ],
-            ),
+                        trailing: IconButton(
+                          icon: const Icon(
+                            Icons.favorite_rounded,
+                            color: Colors.red,
+                          ),
+                          onPressed: () async {
+                            HapticFeedback.selectionClick();
+                            final success = await ref
+                                .read(favoritesProvider.notifier)
+                                .toggle(track);
+                            if (!success && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Failed to remove from favorites',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      );
+                    }, childCount: favState.tracks.length),
+                  ),
+                  // Bottom padding
+                  const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
+                ],
+              ),
+      ), // RefreshIndicator
     );
   }
 }

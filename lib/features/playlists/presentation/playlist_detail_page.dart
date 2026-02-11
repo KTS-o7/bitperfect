@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:bitperfect/features/playlists/data/playlist.dart';
 import 'package:bitperfect/features/playlists/presentation/playlist_providers.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
+import 'package:bitperfect/features/search/domain/track.dart';
 import 'package:bitperfect/shared/widgets/cover_art_image.dart';
 
 /// Detail page for a single playlist.
@@ -422,14 +423,11 @@ class _PlaylistTrackTile extends ConsumerWidget {
               ),
               onTap: () {
                 Navigator.pop(context);
-                ref
-                    .read(playlistNotifierProvider.notifier)
-                    .removeTrack(playlist.id, playlistTrack.track.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Removed "${playlistTrack.track.title}"'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
+                _showRemoveConfirmation(
+                  context,
+                  ref,
+                  playlist,
+                  playlistTrack.track,
                 );
               },
             ),
@@ -443,6 +441,50 @@ class _PlaylistTrackTile extends ConsumerWidget {
     final minutes = seconds ~/ 60;
     final secs = seconds % 60;
     return '$minutes:${secs.toString().padLeft(2, '0')}';
+  }
+
+  void _showRemoveConfirmation(
+    BuildContext context,
+    WidgetRef ref,
+    Playlist playlist,
+    Track track,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove from playlist?'),
+        content: Text('Remove "${track.title}" from "${playlist.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              final success = await ref
+                  .read(playlistNotifierProvider.notifier)
+                  .removeTrack(playlist.id, track.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      success
+                          ? 'Removed "${track.title}"'
+                          : 'Failed to remove track',
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+            },
+            child: Text('Remove', style: TextStyle(color: colorScheme.error)),
+          ),
+        ],
+      ),
+    );
   }
 }
 

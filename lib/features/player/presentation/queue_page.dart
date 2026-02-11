@@ -32,9 +32,7 @@ class QueuePage extends ConsumerWidget {
         actions: [
           if (queue.isNotEmpty)
             TextButton(
-              onPressed: () {
-                ref.read(queueProvider.notifier).clearQueue();
-              },
+              onPressed: () => _showClearConfirmation(context, ref),
               child: Text(
                 'Clear',
                 style: textTheme.labelLarge?.copyWith(
@@ -47,6 +45,31 @@ class QueuePage extends ConsumerWidget {
       body: queue.isEmpty && currentTrack == null
           ? _EmptyState(colorScheme: colorScheme, textTheme: textTheme)
           : _QueueContent(currentTrack: currentTrack, queue: queue),
+    );
+  }
+
+  void _showClearConfirmation(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear queue?'),
+        content: const Text('This will remove all tracks from the queue.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ref.read(queueProvider.notifier).clearQueue();
+            },
+            child: Text('Clear', style: TextStyle(color: colorScheme.error)),
+          ),
+        ],
+      ),
     );
   }
 }

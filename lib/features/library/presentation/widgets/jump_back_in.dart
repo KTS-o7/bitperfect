@@ -106,52 +106,59 @@ class _JumpBackInCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return GestureDetector(
-      onTap: () {
-        // Currently only albums are supported
-        context.push('/album/${item.id}');
-      },
-      child: Container(
-        width: 100,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cover art
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: item.coverArtId != null
-                  ? CoverArtImage(coverArtId: item.coverArtId!, size: 100)
-                  : Container(
-                      width: 100,
-                      height: 100,
-                      color: colorScheme.surfaceContainerHighest,
-                      child: Icon(
-                        Icons.album,
-                        size: 40,
-                        color: colorScheme.onSurfaceVariant,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          // Currently only albums are supported
+          context.push('/album/${item.id}');
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 100,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Cover art
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: item.coverArtId != null
+                    ? CoverArtImage(coverArtId: item.coverArtId!, size: 100)
+                    : Container(
+                        width: 100,
+                        height: 100,
+                        color: colorScheme.surfaceContainerHighest,
+                        child: Icon(
+                          Icons.album,
+                          size: 40,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-            ),
-            const SizedBox(height: 8),
-            // Title
-            Text(
-              item.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-            ),
-            // Subtitle
-            Text(
-              item.subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: colorScheme.onSurfaceVariant,
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              // Title
+              Text(
+                item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              // Subtitle
+              Text(
+                item.subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
