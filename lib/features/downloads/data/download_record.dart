@@ -118,6 +118,8 @@ class DownloadRecord extends HiveObject {
   // ---------------------------------------------------------------------------
 
   /// Creates a copy of this record with the given fields replaced.
+  ///
+  /// Set [clearErrorMessage] to true to clear the error message to null.
   DownloadRecord copyWith({
     int? trackId,
     String? trackJson,
@@ -128,6 +130,7 @@ class DownloadRecord extends HiveObject {
     int? fileSize,
     int? downloadedBytes,
     String? errorMessage,
+    bool clearErrorMessage = false,
     DateTime? createdAt,
     DateTime? completedAt,
   }) {
@@ -140,7 +143,9 @@ class DownloadRecord extends HiveObject {
       progress: progress ?? this.progress,
       fileSize: fileSize ?? this.fileSize,
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: clearErrorMessage
+          ? null
+          : (errorMessage ?? this.errorMessage),
       createdAt: createdAt ?? this.createdAt,
       completedAt: completedAt ?? this.completedAt,
     );
@@ -179,6 +184,10 @@ class DownloadStatusAdapter extends TypeAdapter<DownloadStatus> {
   @override
   DownloadStatus read(BinaryReader reader) {
     final index = reader.readByte();
+    // Bounds check to handle data corruption or enum changes
+    if (index < 0 || index >= DownloadStatus.values.length) {
+      return DownloadStatus.failed; // Safe fallback
+    }
     return DownloadStatus.values[index];
   }
 

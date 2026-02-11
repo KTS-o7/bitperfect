@@ -529,6 +529,17 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         debugPrint(
           '[BitPerfect] Failed to play local file, falling back to stream: $e',
         );
+        // Delete the corrupted/invalid download so we don't keep trying it
+        try {
+          await _qualityRef.read(downloadsProvider.notifier).delete(track.id);
+          debugPrint(
+            '[BitPerfect] Deleted invalid download for track ${track.id}',
+          );
+        } catch (deleteError) {
+          debugPrint(
+            '[BitPerfect] Failed to delete invalid download: $deleteError',
+          );
+        }
         // Fall through to streaming
       }
     }

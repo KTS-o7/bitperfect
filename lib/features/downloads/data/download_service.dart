@@ -89,7 +89,7 @@ class DownloadService {
         status: DownloadStatus.pending,
         progress: 0.0,
         downloadedBytes: 0,
-        errorMessage: null,
+        clearErrorMessage: true,
       );
       await _repository.update(requeued);
       debugPrint('[BitPerfect] Re-queued download for track ${track.id}');
@@ -180,22 +180,37 @@ class DownloadService {
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) {
         debugPrint('[BitPerfect] Download cancelled for track $trackId');
-        // Status already set by cancelDownload or pauseDownload
+        // Ensure status is set to cancelled (may not be if cancelled during URL resolution)
+        final currentRecord = await _repository.getByTrackId(trackId);
+        if (currentRecord != null &&
+            currentRecord.status == DownloadStatus.downloading) {
+          await _repository.update(
+            currentRecord.copyWith(status: DownloadStatus.cancelled),
+          );
+        }
       } else {
         debugPrint('[BitPerfect] Download failed for track $trackId: $e');
-        final failedRecord = record.copyWith(
-          status: DownloadStatus.failed,
-          errorMessage: e.message ?? 'Download failed',
-        );
-        await _repository.update(failedRecord);
+        // Re-fetch current record to get latest state (not stale reference)
+        final currentRecord = await _repository.getByTrackId(trackId);
+        if (currentRecord != null) {
+          final failedRecord = currentRecord.copyWith(
+            status: DownloadStatus.failed,
+            errorMessage: e.message ?? 'Download failed',
+          );
+          await _repository.update(failedRecord);
+        }
       }
     } catch (e) {
       debugPrint('[BitPerfect] Download error for track $trackId: $e');
-      final failedRecord = record.copyWith(
-        status: DownloadStatus.failed,
-        errorMessage: e.toString(),
-      );
-      await _repository.update(failedRecord);
+      // Re-fetch current record to get latest state (not stale reference)
+      final currentRecord = await _repository.getByTrackId(trackId);
+      if (currentRecord != null) {
+        final failedRecord = currentRecord.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: e.toString(),
+        );
+        await _repository.update(failedRecord);
+      }
     } finally {
       _activeDownloads.remove(trackId);
       _lastReportedProgress.remove(trackId);
@@ -330,12 +345,15 @@ class DownloadService {
   /// Sanitizes a string for use in a filename.
   ///
   /// Removes/replaces characters that are invalid in filenames.
+  /// Truncates to 50 characters max.
   String _sanitizeFilename(String name) {
-    return name
+    final sanitized = name
         .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
         .replaceAll(RegExp(r'\s+'), '_')
-        .toLowerCase()
-        .substring(0, name.length.clamp(0, 50));
+        .toLowerCase();
+    // Truncate after sanitization to use correct length
+    final maxLength = sanitized.length.clamp(0, 50);
+    return sanitized.substring(0, maxLength);
   }
 
   /// Returns true if the quality tier is lossless.

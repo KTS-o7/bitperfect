@@ -260,8 +260,20 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
       final quality = _ref.read(qualityPreferenceProvider).apiValue;
       final record = await _service.queueDownload(track, quality);
 
-      // Update state immediately with the new record
-      state = state.copyWith(downloads: [...state.downloads, record]);
+      // Check if we're re-queueing an existing record (avoid duplicates)
+      final existingIndex = state.downloads.indexWhere(
+        (r) => r.trackId == track.id,
+      );
+
+      if (existingIndex >= 0) {
+        // Replace existing record
+        final updatedDownloads = [...state.downloads];
+        updatedDownloads[existingIndex] = record;
+        state = state.copyWith(downloads: updatedDownloads);
+      } else {
+        // Add new record
+        state = state.copyWith(downloads: [...state.downloads, record]);
+      }
 
       // Start the download
       _service.startDownload(track.id).catchError((e) {
