@@ -153,6 +153,14 @@ class DownloadService {
       final file = File(record.filePath);
       await file.parent.create(recursive: true);
 
+      // Delete any existing partial file from a previous failed attempt
+      if (await file.exists()) {
+        await file.delete();
+        debugPrint(
+          '[BitPerfect] Deleted existing partial file before download',
+        );
+      }
+
       // Download with progress tracking
       await _dio.download(
         manifest.url,
@@ -302,7 +310,8 @@ class DownloadService {
   /// Updates the repository periodically (every 5%) to avoid excessive writes.
   /// Always invokes the [onProgress] callback if set.
   void _handleProgress(int trackId, int received, int total) {
-    final progress = total > 0 ? received / total : 0.0;
+    // Clamp progress to 0.0-1.0 range in case server reports incorrect content-length
+    final progress = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
     final progressPercent = (progress * 100).round();
 
     // Always invoke callback

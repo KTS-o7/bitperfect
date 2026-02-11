@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:bitperfect/features/downloads/domain/download_status.dart';
@@ -69,10 +70,24 @@ class DownloadRecord extends HiveObject {
   ///
   /// Returns the full [Track] object for UI display and playback.
   /// The result is cached to avoid re-parsing JSON on every access.
+  ///
+  /// If the JSON is corrupted or invalid, returns a placeholder track
+  /// with the known trackId to allow graceful degradation.
   Track get track {
     if (_cachedTrack != null) return _cachedTrack!;
-    final json = jsonDecode(trackJson) as Map<String, dynamic>;
-    _cachedTrack = Track.fromJson(json);
+    try {
+      final json = jsonDecode(trackJson) as Map<String, dynamic>;
+      _cachedTrack = Track.fromJson(json);
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to decode track JSON for $trackId: $e');
+      // Return a placeholder track with known ID for graceful degradation
+      _cachedTrack = Track(
+        id: trackId,
+        title: 'Unknown Track',
+        duration: 0,
+        artists: const [],
+      );
+    }
     return _cachedTrack!;
   }
 

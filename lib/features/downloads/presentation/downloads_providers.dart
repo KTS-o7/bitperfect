@@ -200,10 +200,15 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
   /// Sets up a watcher on the repository to update state when records change.
   void _setupWatcher() {
     try {
-      _watchSubscription = _repository.watch().listen((_) {
-        // Reload downloads when repository changes
-        _refreshFromRepository();
-      });
+      _watchSubscription = _repository.watch().listen(
+        (_) {
+          // Reload downloads when repository changes
+          _refreshFromRepository();
+        },
+        onError: (Object e) {
+          debugPrint('[BitPerfect] Downloads watch stream error: $e');
+        },
+      );
     } catch (e) {
       debugPrint('[BitPerfect] Failed to set up downloads watcher: $e');
     }
@@ -271,6 +276,15 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
     int totalBytes,
   ) {
     if (!mounted) return;
+
+    // When download completes, immediately flush and clear progress data
+    // to avoid stale state updates after completion
+    if (progress >= 1.0) {
+      _progressUpdateTimer?.cancel();
+      _progressUpdatePending = false;
+      _clearProgressMaps(trackId);
+      return;
+    }
 
     // Store in memory maps (fast, no race condition)
     _progressMap[trackId] = progress;
@@ -387,9 +401,17 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
         status: DownloadStatus.pending,
         progress: 0.0,
         downloadedBytes: 0,
-        errorMessage: null,
+        clearErrorMessage: true,
       );
       await _repository.update(requeued);
+
+      // Update local state immediately to avoid UI delay
+      if (mounted) {
+        final updatedDownloads = state.downloads.map((r) {
+          return r.trackId == trackId ? requeued : r;
+        }).toList();
+        state = state.copyWith(downloads: updatedDownloads);
+      }
 
       _service.startDownload(trackId).catchError((e) {
         debugPrint('[BitPerfect] Retry failed for track $trackId: $e');
@@ -438,22 +460,10 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
 
   /// Returns true if the track has been successfully downloaded.
   bool isDownloaded(int trackId) {
-    final record = state.downloads.firstWhere(
-      (r) => r.trackId == trackId,
-      orElse: () => DownloadRecord(
-        trackId: -1,
-        trackJson: '',
-        filePath: '',
-        quality: '',
-        status: DownloadStatus.cancelled,
-        progress: 0,
-        fileSize: 0,
-        downloadedBytes: 0,
-        createdAt: DateTime.now(),
-      ),
-    );
-    return record.trackId == trackId &&
-        record.status == DownloadStatus.completed;
+    final record = state.downloads
+        .where((r) => r.trackId == trackId)
+        .firstOrNull;
+    return record?.status == DownloadStatus.completed;
   }
 
   /// Returns true if the track is currently being downloaded.
