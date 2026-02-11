@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:bitperfect/features/search/domain/track.dart';
@@ -7,20 +8,20 @@ import 'package:bitperfect/features/search/domain/track.dart';
 /// A single play history entry: a track + the timestamp it was played.
 class HistoryEntry {
   HistoryEntry({required this.track, DateTime? playedAt})
-      : playedAt = playedAt ?? DateTime.now();
+    : playedAt = playedAt ?? DateTime.now();
 
   final Track track;
   final DateTime playedAt;
 
   Map<String, dynamic> toJson() => {
-        'track': track.toJson(),
-        'playedAt': playedAt.millisecondsSinceEpoch,
-      };
+    'track': track.toJson(),
+    'playedAt': playedAt.millisecondsSinceEpoch,
+  };
 
   factory HistoryEntry.fromJson(Map<String, dynamic> json) => HistoryEntry(
-        track: Track.fromJson(json['track'] as Map<String, dynamic>),
-        playedAt: DateTime.fromMillisecondsSinceEpoch(json['playedAt'] as int),
-      );
+    track: Track.fromJson(json['track'] as Map<String, dynamic>),
+    playedAt: DateTime.fromMillisecondsSinceEpoch(json['playedAt'] as int),
+  );
 }
 
 /// Hive-backed play history, append-only with dedup and a 200-entry cap.
@@ -76,11 +77,12 @@ class HistoryRepository {
       final raw = _box.get(key);
       if (raw == null) continue;
       try {
-        entries.add(HistoryEntry.fromJson(
-          jsonDecode(raw) as Map<String, dynamic>,
-        ));
-      } catch (_) {
-        // Skip corrupt entries.
+        entries.add(
+          HistoryEntry.fromJson(jsonDecode(raw) as Map<String, dynamic>),
+        );
+      } catch (e) {
+        // Skip corrupt entries but log for debugging.
+        debugPrint('[BitPerfect] Corrupt history entry at $key: $e');
       }
     }
     return entries;

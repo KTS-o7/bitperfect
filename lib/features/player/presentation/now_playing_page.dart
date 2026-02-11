@@ -41,7 +41,8 @@ final _dominantColorProvider = FutureProvider.autoDispose.family<Color?, int>((
       size: const Size(100, 100), // Sample at lower resolution
     );
     return palette.dominantColor?.color ?? palette.vibrantColor?.color;
-  } catch (_) {
+  } catch (e) {
+    debugPrint('[BitPerfect] Failed to generate color palette: $e');
     return null;
   }
 });

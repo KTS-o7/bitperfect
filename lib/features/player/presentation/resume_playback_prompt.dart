@@ -40,7 +40,8 @@ final resumeStateProvider = FutureProvider<ResumeState?>((ref) async {
       tracks: tracks,
       trackIndex: trackIndex,
     );
-  } catch (_) {
+  } catch (e) {
+    debugPrint('[BitPerfect] Failed to parse resume state: $e');
     return null;
   }
 });

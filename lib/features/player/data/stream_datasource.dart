@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'package:bitperfect/core/constants/api_constants.dart';
 import 'package:bitperfect/core/network/failover_client.dart';
 import 'package:bitperfect/features/player/domain/stream_manifest.dart';
@@ -62,7 +64,8 @@ class StreamRemoteDatasource {
     try {
       final uri = Uri.parse(fullUrl);
       return '${uri.scheme}://${uri.host}';
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to extract server URL from $fullUrl: $e');
       return '';
     }
   }

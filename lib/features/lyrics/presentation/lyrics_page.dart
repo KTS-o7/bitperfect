@@ -421,8 +421,9 @@ class _SyncedLyricsViewState extends State<_SyncedLyricsView> {
     try {
       final container = ProviderScope.containerOf(context);
       container.read(playerStateProvider.notifier).seek(position);
-    } catch (_) {
-      // Silently ignore if the provider is not available.
+    } catch (e) {
+      // Provider lookup failed - this can happen during widget disposal.
+      debugPrint('[BitPerfect] Lyrics seek failed: $e');
     }
   }
 }

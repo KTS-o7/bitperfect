@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:bitperfect/features/library/domain/favorites_repository.dart';
@@ -31,8 +32,9 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
       try {
         final json = jsonDecode(raw) as Map<String, dynamic>;
         tracks.add(Track.fromJson(json));
-      } catch (_) {
-        // Skip corrupt entries.
+      } catch (e) {
+        // Skip corrupt entries but log for debugging.
+        debugPrint('[BitPerfect] Corrupt favorites entry at $key: $e');
       }
     }
     return tracks;

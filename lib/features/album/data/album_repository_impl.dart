@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'package:bitperfect/core/cache/persistent_cache.dart';
 
 import '../domain/album_detail.dart';
@@ -14,8 +16,8 @@ class AlbumRepositoryImpl implements AlbumRepository {
   AlbumRepositoryImpl({
     required AlbumRemoteDatasource datasource,
     required PersistentCache cache,
-  })  : _datasource = datasource,
-        _cache = cache;
+  }) : _datasource = datasource,
+       _cache = cache;
 
   final AlbumRemoteDatasource _datasource;
   final PersistentCache _cache;
@@ -38,8 +40,9 @@ class AlbumRepositoryImpl implements AlbumRepository {
     if (cached != null && cached is Map<String, dynamic>) {
       try {
         return AlbumDetail.fromJson(cached);
-      } catch (_) {
+      } catch (e) {
         // Corrupt cache entry — fall through to network.
+        debugPrint('[BitPerfect] Corrupt album cache entry $cacheKey: $e');
         await _cache.remove(cacheKey);
       }
     }
