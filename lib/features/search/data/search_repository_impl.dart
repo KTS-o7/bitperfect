@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import 'package:bitperfect/core/cache/memory_cache.dart';
 
 import '../domain/search_repository.dart';
@@ -27,8 +29,8 @@ class SearchRepositoryImpl implements SearchRepository {
   SearchRepositoryImpl({
     required SearchRemoteDatasource datasource,
     int cacheMaxSize = 100,
-  })  : _datasource = datasource,
-        _cache = MemoryCache<_CachedEntry>(maxSize: cacheMaxSize);
+  }) : _datasource = datasource,
+       _cache = MemoryCache<_CachedEntry>(maxSize: cacheMaxSize);
 
   final SearchRemoteDatasource _datasource;
   final MemoryCache<_CachedEntry> _cache;
@@ -45,11 +47,17 @@ class SearchRepositoryImpl implements SearchRepository {
     String query, {
     int offset = 0,
     int limit = 20,
+    CancelToken? cancelToken,
   }) {
     final key = _buildCacheKey('tracks', query, offset, limit);
     return _cachedOrFetch(
       key,
-      () => _datasource.searchTracks(query, offset: offset, limit: limit),
+      () => _datasource.searchTracks(
+        query,
+        offset: offset,
+        limit: limit,
+        cancelToken: cancelToken,
+      ),
     );
   }
 
@@ -58,11 +66,17 @@ class SearchRepositoryImpl implements SearchRepository {
     String query, {
     int offset = 0,
     int limit = 20,
+    CancelToken? cancelToken,
   }) {
     final key = _buildCacheKey('albums', query, offset, limit);
     return _cachedOrFetch(
       key,
-      () => _datasource.searchAlbums(query, offset: offset, limit: limit),
+      () => _datasource.searchAlbums(
+        query,
+        offset: offset,
+        limit: limit,
+        cancelToken: cancelToken,
+      ),
     );
   }
 
@@ -71,11 +85,17 @@ class SearchRepositoryImpl implements SearchRepository {
     String query, {
     int offset = 0,
     int limit = 20,
+    CancelToken? cancelToken,
   }) {
     final key = _buildCacheKey('artists', query, offset, limit);
     return _cachedOrFetch(
       key,
-      () => _datasource.searchArtists(query, offset: offset, limit: limit),
+      () => _datasource.searchArtists(
+        query,
+        offset: offset,
+        limit: limit,
+        cancelToken: cancelToken,
+      ),
     );
   }
 

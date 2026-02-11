@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:bitperfect/core/network/failover_client.dart';
@@ -24,7 +25,8 @@ final searchDatasourceProvider = Provider<SearchRemoteDatasource>(
 
 /// Search repository that parses raw JSON into domain models.
 final searchRepositoryProvider = Provider<SearchRepository>(
-  (ref) => SearchRepositoryImpl(datasource: ref.watch(searchDatasourceProvider)),
+  (ref) =>
+      SearchRepositoryImpl(datasource: ref.watch(searchDatasourceProvider)),
 );
 
 // ---------------------------------------------------------------------------
@@ -48,6 +50,7 @@ class SearchState {
     this.albums = const [],
     this.artists = const [],
     this.isLoading = false,
+    this.isLoadingMore = false,
     this.error,
     this.hasMoreTracks = true,
     this.hasMoreAlbums = true,
@@ -66,8 +69,11 @@ class SearchState {
   /// Current list of artist results (accumulated across pages).
   final List<Artist> artists;
 
-  /// Whether a request is currently in flight.
+  /// Whether an initial search request is currently in flight.
   final bool isLoading;
+
+  /// Whether a "load more" (pagination) request is currently in flight.
+  final bool isLoadingMore;
 
   /// Human-readable error message, or `null` if no error.
   final String? error;
@@ -96,6 +102,7 @@ class SearchState {
     List<Album>? albums,
     List<Artist>? artists,
     bool? isLoading,
+    bool? isLoadingMore,
     String? error,
     bool clearError = false,
     bool? hasMoreTracks,
@@ -110,6 +117,7 @@ class SearchState {
       albums: albums ?? this.albums,
       artists: artists ?? this.artists,
       isLoading: isLoading ?? this.isLoading,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       error: clearError ? null : (error ?? this.error),
       hasMoreTracks: hasMoreTracks ?? this.hasMoreTracks,
       hasMoreAlbums: hasMoreAlbums ?? this.hasMoreAlbums,
@@ -121,8 +129,7 @@ class SearchState {
   }
 
   /// Whether there are no results at all across all categories.
-  bool get isEmpty =>
-      tracks.isEmpty && albums.isEmpty && artists.isEmpty;
+  bool get isEmpty => tracks.isEmpty && albums.isEmpty && artists.isEmpty;
 }
 
 // ---------------------------------------------------------------------------
@@ -140,6 +147,10 @@ class SearchNotifier extends StateNotifier<SearchState> {
   final SearchRepository _repository;
 
   String _lastQuery = '';
+
+  /// Cancel token for the current in-flight search request.
+  /// When a new search is initiated, any previous request is cancelled.
+  CancelToken? _searchCancelToken;
 
   // -------------------------------------------------------------------------
   // Public API
@@ -164,6 +175,8 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
   /// Clears results and resets state.
   void clear() {
+    _searchCancelToken?.cancel('Search cleared');
+    _searchCancelToken = null;
     _lastQuery = '';
     state = const SearchState();
   }
@@ -171,7 +184,8 @@ class SearchNotifier extends StateNotifier<SearchState> {
   /// Loads the next page of results for the given [tabIndex]:
   /// 0 = tracks, 1 = albums, 2 = artists.
   Future<void> loadMore(int tabIndex) async {
-    if (state.isLoading) return;
+    // Prevent duplicate requests while loading initial results or more pages.
+    if (state.isLoading || state.isLoadingMore) return;
     if (_lastQuery.isEmpty) return;
 
     switch (tabIndex) {
@@ -202,15 +216,35 @@ class SearchNotifier extends StateNotifier<SearchState> {
   // -------------------------------------------------------------------------
 
   Future<void> _search(String query) async {
+    // Cancel any in-flight search request to prevent race conditions.
+    _searchCancelToken?.cancel('New search started');
+    _searchCancelToken = CancelToken();
+    final cancelToken = _searchCancelToken;
+
     _lastQuery = query;
     state = const SearchState().copyWith(isLoading: true);
 
     try {
       final results = await Future.wait([
-        _repository.searchTracks(query, limit: _kPageSize),
-        _repository.searchAlbums(query, limit: _kPageSize),
-        _repository.searchArtists(query, limit: _kPageSize),
+        _repository.searchTracks(
+          query,
+          limit: _kPageSize,
+          cancelToken: cancelToken,
+        ),
+        _repository.searchAlbums(
+          query,
+          limit: _kPageSize,
+          cancelToken: cancelToken,
+        ),
+        _repository.searchArtists(
+          query,
+          limit: _kPageSize,
+          cancelToken: cancelToken,
+        ),
       ]);
+
+      // If the token was cancelled while we were waiting, don't update state.
+      if (cancelToken?.isCancelled ?? false) return;
 
       final trackResult = results[0];
       final albumResult = results[1];
@@ -227,16 +261,17 @@ class SearchNotifier extends StateNotifier<SearchState> {
         albumOffset: albumResult.albums.length,
         artistOffset: artistResult.artists.length,
       );
+    } on DioException catch (e) {
+      // Ignore cancellation errors - they're expected when user types quickly.
+      if (e.type == DioExceptionType.cancel) return;
+      state = state.copyWith(isLoading: false, error: _friendlyError(e));
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: _friendlyError(e),
-      );
+      state = state.copyWith(isLoading: false, error: _friendlyError(e));
     }
   }
 
   Future<void> _loadMoreTracks() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(isLoadingMore: true, clearError: true);
     try {
       final result = await _repository.searchTracks(
         _lastQuery,
@@ -245,18 +280,18 @@ class SearchNotifier extends StateNotifier<SearchState> {
       );
       final newTracks = result.tracks;
       state = state.copyWith(
-        isLoading: false,
+        isLoadingMore: false,
         tracks: [...state.tracks, ...newTracks],
         trackOffset: state.trackOffset + newTracks.length,
         hasMoreTracks: newTracks.length >= _kPageSize,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: _friendlyError(e));
+      state = state.copyWith(isLoadingMore: false, error: _friendlyError(e));
     }
   }
 
   Future<void> _loadMoreAlbums() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(isLoadingMore: true, clearError: true);
     try {
       final result = await _repository.searchAlbums(
         _lastQuery,
@@ -265,18 +300,18 @@ class SearchNotifier extends StateNotifier<SearchState> {
       );
       final newAlbums = result.albums;
       state = state.copyWith(
-        isLoading: false,
+        isLoadingMore: false,
         albums: [...state.albums, ...newAlbums],
         albumOffset: state.albumOffset + newAlbums.length,
         hasMoreAlbums: newAlbums.length >= _kPageSize,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: _friendlyError(e));
+      state = state.copyWith(isLoadingMore: false, error: _friendlyError(e));
     }
   }
 
   Future<void> _loadMoreArtists() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(isLoadingMore: true, clearError: true);
     try {
       final result = await _repository.searchArtists(
         _lastQuery,
@@ -285,13 +320,13 @@ class SearchNotifier extends StateNotifier<SearchState> {
       );
       final newArtists = result.artists;
       state = state.copyWith(
-        isLoading: false,
+        isLoadingMore: false,
         artists: [...state.artists, ...newArtists],
         artistOffset: state.artistOffset + newArtists.length,
         hasMoreArtists: newArtists.length >= _kPageSize,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: _friendlyError(e));
+      state = state.copyWith(isLoadingMore: false, error: _friendlyError(e));
     }
   }
 
@@ -305,7 +340,6 @@ class SearchNotifier extends StateNotifier<SearchState> {
     }
     return 'Something went wrong. Please try again.';
   }
-
 }
 
 // ---------------------------------------------------------------------------
@@ -313,8 +347,9 @@ class SearchNotifier extends StateNotifier<SearchState> {
 // ---------------------------------------------------------------------------
 
 /// The main search state provider. Widgets watch this to render results.
-final searchStateProvider =
-    StateNotifierProvider<SearchNotifier, SearchState>((ref) {
+final searchStateProvider = StateNotifierProvider<SearchNotifier, SearchState>((
+  ref,
+) {
   final repository = ref.watch(searchRepositoryProvider);
   return SearchNotifier(repository);
 });

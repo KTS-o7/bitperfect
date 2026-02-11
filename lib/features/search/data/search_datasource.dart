@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import 'package:bitperfect/core/constants/api_constants.dart';
 import 'package:bitperfect/core/network/failover_client.dart';
 
@@ -29,10 +31,14 @@ class SearchRemoteDatasource {
   /// { "data": { "limit": 25, "offset": 0, "totalNumberOfItems": 300,
   ///             "items": [ ...track objects... ] } }
   /// ```
+  ///
+  /// Pass a [cancelToken] to allow cancelling the request (e.g., when the user
+  /// types a new query before the previous one completes).
   Future<SearchResult> searchTracks(
     String query, {
     int offset = 0,
     int limit = 20,
+    CancelToken? cancelToken,
   }) async {
     final response = await _client.get<Map<String, dynamic>>(
       ApiConstants.searchTracksPath,
@@ -41,6 +47,7 @@ class SearchRemoteDatasource {
         offset: offset,
         limit: limit,
       ),
+      cancelToken: cancelToken,
     );
 
     final json = response.data;
@@ -77,10 +84,13 @@ class SearchRemoteDatasource {
   /// { "data": { "albums": { "limit": 25, "offset": 0,
   ///     "totalNumberOfItems": 100, "items": [ ...album objects... ] } } }
   /// ```
+  ///
+  /// Pass a [cancelToken] to allow cancelling the request.
   Future<SearchResult> searchAlbums(
     String query, {
     int offset = 0,
     int limit = 20,
+    CancelToken? cancelToken,
   }) async {
     final response = await _client.get<Map<String, dynamic>>(
       ApiConstants.searchAlbumsPath,
@@ -89,6 +99,7 @@ class SearchRemoteDatasource {
         offset: offset,
         limit: limit,
       ),
+      cancelToken: cancelToken,
     );
 
     final json = response.data;
@@ -126,10 +137,13 @@ class SearchRemoteDatasource {
   /// { "data": { "artists": { "limit": 25, "offset": 0,
   ///     "totalNumberOfItems": 50, "items": [ ...artist objects... ] } } }
   /// ```
+  ///
+  /// Pass a [cancelToken] to allow cancelling the request.
   Future<SearchResult> searchArtists(
     String query, {
     int offset = 0,
     int limit = 20,
+    CancelToken? cancelToken,
   }) async {
     final response = await _client.get<Map<String, dynamic>>(
       ApiConstants.searchArtistsPath,
@@ -138,6 +152,7 @@ class SearchRemoteDatasource {
         offset: offset,
         limit: limit,
       ),
+      cancelToken: cancelToken,
     );
 
     final json = response.data;
