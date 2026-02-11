@@ -32,19 +32,39 @@ class FavoritesNotifier extends StateNotifier<FavoritesState> {
 
   bool isFavorite(int trackId) => state.favoriteIds.contains(trackId);
 
-  Future<void> toggle(Track track) async {
-    if (isFavorite(track.id)) {
-      await _repository.remove(track.id);
+  /// Toggles the favorite status of a track.
+  ///
+  /// Returns `true` if the operation succeeded, `false` if it failed.
+  /// The state is updated optimistically and rolled back on error.
+  Future<bool> toggle(Track track) async {
+    final wasFavorite = isFavorite(track.id);
+    final previousState = state;
+
+    // Optimistically update state
+    if (wasFavorite) {
       state = FavoritesState(
         tracks: state.tracks.where((t) => t.id != track.id).toList(),
         favoriteIds: {...state.favoriteIds}..remove(track.id),
       );
     } else {
-      await _repository.add(track);
       state = FavoritesState(
         tracks: [...state.tracks, track],
         favoriteIds: {...state.favoriteIds, track.id},
       );
+    }
+
+    try {
+      if (wasFavorite) {
+        await _repository.remove(track.id);
+      } else {
+        await _repository.add(track);
+      }
+      return true;
+    } catch (e) {
+      // Rollback state on error
+      debugPrint('[BitPerfect] Failed to toggle favorite: $e');
+      state = previousState;
+      return false;
     }
   }
 }

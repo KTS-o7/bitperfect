@@ -397,9 +397,20 @@ class _TrackInfoSection extends ConsumerWidget {
                               : colorScheme.onSurfaceVariant,
                           size: 22,
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           HapticFeedback.selectionClick();
-                          ref.read(favoritesProvider.notifier).toggle(track!);
+                          final success = await ref
+                              .read(favoritesProvider.notifier)
+                              .toggle(track!);
+                          if (!success && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Failed to update favorites'),
+                                behavior: SnackBarBehavior.floating,
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
                         },
                         tooltip: isFav
                             ? 'Remove from favorites'
@@ -631,6 +642,15 @@ class _TransportControls extends ConsumerWidget {
     final shuffleEnabled = ref.watch(shuffleEnabledProvider);
     final repeatMode = ref.watch(repeatModeProvider);
 
+    // Watch queue state to determine if skip buttons should be enabled
+    final queue = ref.watch(queueProvider);
+    final currentIndex = ref.watch(queueProvider.notifier).currentIndex;
+    final canSkipPrevious =
+        queue.isNotEmpty && (currentIndex > 0 || repeatMode == RepeatMode.all);
+    final canSkipNext =
+        queue.isNotEmpty &&
+        (currentIndex < queue.length - 1 || repeatMode != RepeatMode.off);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
@@ -659,11 +679,19 @@ class _TransportControls extends ConsumerWidget {
 
           // Skip previous
           IconButton(
-            icon: const Icon(Icons.skip_previous_rounded, size: 36),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              ref.read(playerStateProvider.notifier).skipToPrevious();
-            },
+            icon: Icon(
+              Icons.skip_previous_rounded,
+              size: 36,
+              color: canSkipPrevious
+                  ? null
+                  : colorScheme.onSurfaceVariant.withValues(alpha: 0.38),
+            ),
+            onPressed: canSkipPrevious
+                ? () {
+                    HapticFeedback.lightImpact();
+                    ref.read(playerStateProvider.notifier).skipToPrevious();
+                  }
+                : null,
             tooltip: 'Previous',
           ),
 
@@ -704,11 +732,19 @@ class _TransportControls extends ConsumerWidget {
 
           // Skip next
           IconButton(
-            icon: const Icon(Icons.skip_next_rounded, size: 36),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              ref.read(playerStateProvider.notifier).skipToNext();
-            },
+            icon: Icon(
+              Icons.skip_next_rounded,
+              size: 36,
+              color: canSkipNext
+                  ? null
+                  : colorScheme.onSurfaceVariant.withValues(alpha: 0.38),
+            ),
+            onPressed: canSkipNext
+                ? () {
+                    HapticFeedback.lightImpact();
+                    ref.read(playerStateProvider.notifier).skipToNext();
+                  }
+                : null,
             tooltip: 'Next',
           ),
 

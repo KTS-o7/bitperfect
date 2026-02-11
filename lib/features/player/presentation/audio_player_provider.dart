@@ -462,11 +462,18 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   ///
   /// If the preferred quality is unavailable, automatically falls back through
   /// lower tiers (e.g. HI_RES_LOSSLESS → LOSSLESS → HIGH → LOW).
+  ///
+  /// This also sets the queue to contain just this single track so the queue
+  /// page shows the currently playing track.
   Future<void> play(Track track) async {
     _retryCount = 0;
     _rebufferCount = 0; // Reset rebuffer count on new track
     _stallRecoveryAttempts = 0; // Reset stall recovery attempts on new track
     _wasPlayingBeforeBuffer = false;
+
+    // Set the queue to contain just this track so it appears in the queue page
+    _queueNotifier.setQueue([track]);
+
     state = state.copyWith(
       status: PlaybackState.loading,
       currentTrack: track,
@@ -1123,6 +1130,14 @@ class QueueNotifier extends StateNotifier<List<QueueItem>> {
   /// Adds a track to the end of the queue.
   void addToQueue(Track track) {
     state = [...state, QueueItem(track: track)];
+  }
+
+  /// Sets the queue to contain exactly the given tracks, replacing any existing queue.
+  /// This is used when playing a single track to ensure it appears in the queue.
+  void setQueue(List<Track> tracks) {
+    _currentIndex = 0;
+    _originalOrder = null; // Clear shuffle state
+    state = tracks.map((t) => QueueItem(track: t)).toList();
   }
 
   /// Inserts a track immediately after the currently playing item so it

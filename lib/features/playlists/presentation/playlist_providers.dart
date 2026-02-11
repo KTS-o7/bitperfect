@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:bitperfect/features/playlists/data/playlist.dart';
@@ -62,14 +63,28 @@ class PlaylistNotifier extends StateNotifier<AsyncValue<List<Playlist>>> {
     await _load();
   }
 
-  Future<void> addTrack(String playlistId, Track track) async {
-    await _repository.addTrackToPlaylist(playlistId, track);
-    await _load();
+  /// Adds a track to a playlist. Returns true on success, false on failure.
+  Future<bool> addTrack(String playlistId, Track track) async {
+    try {
+      await _repository.addTrackToPlaylist(playlistId, track);
+      await _load();
+      return true;
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to add track to playlist: $e');
+      return false;
+    }
   }
 
-  Future<void> removeTrack(String playlistId, int trackId) async {
-    await _repository.removeTrackFromPlaylist(playlistId, trackId);
-    await _load();
+  /// Removes a track from a playlist. Returns true on success, false on failure.
+  Future<bool> removeTrack(String playlistId, int trackId) async {
+    try {
+      await _repository.removeTrackFromPlaylist(playlistId, trackId);
+      await _load();
+      return true;
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to remove track from playlist: $e');
+      return false;
+    }
   }
 
   Future<void> reorderTracks(

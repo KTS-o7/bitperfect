@@ -43,7 +43,7 @@ class RecentSearches extends ConsumerWidget {
               ),
               const Spacer(),
               TextButton(
-                onPressed: () => _clearAll(ref),
+                onPressed: () => _showClearConfirmation(context, ref),
                 child: Text(
                   'Clear',
                   style: TextStyle(fontSize: 12, color: colorScheme.primary),
@@ -107,5 +107,30 @@ class RecentSearches extends ConsumerWidget {
   void _clearAll(WidgetRef ref) {
     ref.read(preferencesServiceProvider).clearRecentSearches();
     ref.invalidate(recentSearchesProvider);
+  }
+
+  void _showClearConfirmation(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear recent searches?'),
+        content: const Text('This will remove all your recent search history.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _clearAll(ref);
+            },
+            child: Text('Clear', style: TextStyle(color: colorScheme.error)),
+          ),
+        ],
+      ),
+    );
   }
 }

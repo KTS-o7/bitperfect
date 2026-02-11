@@ -100,8 +100,21 @@ class FavoritesPage extends ConsumerWidget {
                           Icons.favorite_rounded,
                           color: Colors.red,
                         ),
-                        onPressed: () {
-                          ref.read(favoritesProvider.notifier).toggle(track);
+                        onPressed: () async {
+                          final success = await ref
+                              .read(favoritesProvider.notifier)
+                              .toggle(track);
+                          if (!success && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Failed to remove from favorites',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
                         },
                       ),
                     );

@@ -269,10 +269,28 @@ class _MiniPlayerShell extends StatelessWidget {
 
   int _currentIndex() {
     final path = routerState.uri.toString();
+
+    // Check for exact match first
     for (int i = 0; i < _navItems.length; i++) {
       if (_navItems[i].path == path) return i;
     }
-    return 0; // Default to search for sub-routes like /album/:id
+
+    // Handle sub-routes - map detail pages to their parent nav item
+    // /album/:id, /artist/:id -> Search (index 1)
+    // /playlist/:id -> Playlists (index 2)
+    // /history -> Settings (index 4) - accessed from settings
+    // /stats -> Settings (index 4) - accessed from settings
+    if (path.startsWith('/album/') || path.startsWith('/artist/')) {
+      return 1; // Search
+    }
+    if (path.startsWith('/playlist/')) {
+      return 2; // Playlists
+    }
+    if (path == '/history' || path == '/stats') {
+      return 4; // Settings
+    }
+
+    return 0; // Default to Home
   }
 
   @override

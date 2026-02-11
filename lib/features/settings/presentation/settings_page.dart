@@ -885,6 +885,34 @@ class _BufferDurationSlider extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 8),
+            // Restart notice
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colorScheme.tertiaryContainer.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.restart_alt_rounded,
+                    size: 16,
+                    color: colorScheme.tertiary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Changes take effect after restarting the app',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

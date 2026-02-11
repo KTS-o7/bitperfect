@@ -137,28 +137,42 @@ class AddToPlaylistSheet extends ConsumerWidget {
     );
   }
 
-  void _addToPlaylist(BuildContext context, WidgetRef ref, Playlist playlist) {
+  Future<void> _addToPlaylist(
+    BuildContext context,
+    WidgetRef ref,
+    Playlist playlist,
+  ) async {
     final alreadyInPlaylist = playlist.containsTrack(track.id);
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
 
     if (alreadyInPlaylist) {
       // Remove from playlist
-      ref
+      final success = await ref
           .read(playlistNotifierProvider.notifier)
           .removeTrack(playlist.id, track.id);
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
-          content: Text('Removed from "${playlist.name}"'),
+          content: Text(
+            success
+                ? 'Removed from "${playlist.name}"'
+                : 'Failed to remove from playlist',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
     } else {
       // Add to playlist
-      ref.read(playlistNotifierProvider.notifier).addTrack(playlist.id, track);
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      final success = await ref
+          .read(playlistNotifierProvider.notifier)
+          .addTrack(playlist.id, track);
+      messenger.showSnackBar(
         SnackBar(
-          content: Text('Added to "${playlist.name}"'),
+          content: Text(
+            success
+                ? 'Added to "${playlist.name}"'
+                : 'Failed to add to playlist',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
