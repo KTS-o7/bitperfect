@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:bitperfect/core/constants/app_defaults.dart';
 import 'package:bitperfect/features/library/data/history_repository.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
 export 'package:bitperfect/features/library/data/history_repository.dart'
@@ -11,8 +12,8 @@ final historyRepositoryProvider = Provider<HistoryRepository>((ref) {
   return HistoryRepository();
 });
 
-/// Maximum history entries (must match HistoryRepository._maxEntries).
-const _maxHistoryEntries = 200;
+/// Maximum history entries (uses centralized constant).
+const _maxHistoryEntries = AppDefaults.maxHistoryEntries;
 
 /// Manages the play history state.
 ///

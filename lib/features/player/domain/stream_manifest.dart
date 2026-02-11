@@ -1,3 +1,4 @@
+import 'package:bitperfect/core/constants/app_defaults.dart';
 import 'package:bitperfect/core/utils/manifest_decoder.dart';
 
 /// Represents a resolved stream manifest containing the actual audio URL
@@ -48,7 +49,8 @@ class StreamManifest {
   /// Stream URLs typically expire after a few minutes. We use a conservative
   /// 5-minute window.
   bool get isExpired =>
-      DateTime.now().difference(resolvedAt).inMinutes >= 5;
+      DateTime.now().difference(resolvedAt).inMinutes >=
+      AppDefaults.streamUrlExpiryMinutes;
 
   // ---------------------------------------------------------------------------
   // Factory: from API response

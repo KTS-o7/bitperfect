@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'package:bitperfect/core/constants/app_defaults.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
 
 /// A single play history entry: a track + the timestamp it was played.
@@ -29,7 +30,7 @@ class HistoryEntry {
 /// Most recent entries are stored first (index 0 = newest).
 class HistoryRepository {
   static const String _boxName = 'play_history';
-  static const int _maxEntries = 200;
+  static const int _maxEntries = AppDefaults.maxHistoryEntries;
 
   late Box<String> _box;
   bool _initialised = false;
