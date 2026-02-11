@@ -166,14 +166,18 @@ class DownloadsRepository {
   ///
   /// Emits an event whenever a record is added, updated, or deleted.
   /// The stream emits [BoxEvent] objects containing the key, value, and deleted flag.
+  ///
+  /// Note: Returns an empty stream if not yet initialized. The caller should
+  /// ensure [init] has been called first for proper operation.
   Stream<BoxEvent> watch() {
-    // Ensure box is initialized synchronously for watch
-    // The caller should ensure init() has been called before watching
+    // Return empty stream if not initialized to avoid throwing
+    // This is consistent with other methods that auto-init
     if (!_initialised) {
-      throw StateError(
-        'DownloadsRepository must be initialized before calling watch(). '
-        'Call init() first.',
+      debugPrint(
+        '[BitPerfect] DownloadsRepository.watch() called before init(), '
+        'returning empty stream',
       );
+      return const Stream.empty();
     }
     return _box.watch();
   }

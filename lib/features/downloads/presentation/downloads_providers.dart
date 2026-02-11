@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -146,6 +147,21 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
   /// In-memory progress map for active downloads (not persisted every update).
   final Map<int, double> _progressMap = {};
 
+  /// In-memory bytes map for active downloads.
+  final Map<int, int> _bytesMap = {};
+
+  /// In-memory total size map for active downloads.
+  final Map<int, int> _totalBytesMap = {};
+
+  /// Timer for debouncing progress state updates.
+  Timer? _progressUpdateTimer;
+
+  /// Whether a progress update is pending.
+  bool _progressUpdatePending = false;
+
+  /// Maximum concurrent downloads when resuming.
+  static const int _maxConcurrentDownloads = 3;
+
   // ---------------------------------------------------------------------------
   // Initialization
   // ---------------------------------------------------------------------------
@@ -206,21 +222,48 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
   }
 
   /// Resumes any downloads that were pending or downloading when the app closed.
+  ///
+  /// Limits concurrency to [_maxConcurrentDownloads] to avoid overwhelming
+  /// the device with too many simultaneous network requests.
   Future<void> _resumePendingDownloads() async {
     final pending = state.downloads.where((r) => r.isActive).toList();
 
-    for (final record in pending) {
-      debugPrint('[BitPerfect] Resuming download for track ${record.trackId}');
-      // Start download without awaiting to allow parallel downloads
-      _service.startDownload(record.trackId).catchError((e) {
-        debugPrint(
-          '[BitPerfect] Failed to resume download for track ${record.trackId}: $e',
-        );
-      });
+    if (pending.isEmpty) return;
+
+    debugPrint(
+      '[BitPerfect] Resuming ${pending.length} pending downloads '
+      '(max $_maxConcurrentDownloads concurrent)',
+    );
+
+    // Process in batches to limit concurrency
+    for (int i = 0; i < pending.length; i += _maxConcurrentDownloads) {
+      final batch = pending.sublist(
+        i,
+        math.min(i + _maxConcurrentDownloads, pending.length),
+      );
+
+      // Start batch concurrently and wait for all to complete before next batch
+      await Future.wait(
+        batch.map((record) async {
+          debugPrint(
+            '[BitPerfect] Resuming download for track ${record.trackId}',
+          );
+          try {
+            await _service.startDownload(record.trackId);
+          } catch (e) {
+            debugPrint(
+              '[BitPerfect] Failed to resume download for track ${record.trackId}: $e',
+            );
+          }
+        }),
+      );
     }
   }
 
   /// Handles progress updates from the download service.
+  ///
+  /// Progress updates are stored in memory maps and debounced to avoid
+  /// race conditions from rapid updates arriving faster than state updates.
   void _onProgress(
     int trackId,
     double progress,
@@ -229,22 +272,47 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
   ) {
     if (!mounted) return;
 
+    // Store in memory maps (fast, no race condition)
     _progressMap[trackId] = progress;
+    _bytesMap[trackId] = downloadedBytes;
+    if (totalBytes > 0) {
+      _totalBytesMap[trackId] = totalBytes;
+    }
 
-    // Update the state with the new progress
-    // We update locally without waiting for repository to avoid lag
+    // Debounce state updates to avoid race conditions
+    _progressUpdatePending = true;
+    _progressUpdateTimer?.cancel();
+    _progressUpdateTimer = Timer(const Duration(milliseconds: 100), () {
+      if (!mounted || !_progressUpdatePending) return;
+      _progressUpdatePending = false;
+      _flushProgressToState();
+    });
+  }
+
+  /// Flushes all in-memory progress to state in a single update.
+  void _flushProgressToState() {
+    if (!mounted) return;
+
     final updatedDownloads = state.downloads.map((record) {
-      if (record.trackId == trackId) {
+      final progress = _progressMap[record.trackId];
+      if (progress != null) {
         return record.copyWith(
           progress: progress,
-          downloadedBytes: downloadedBytes,
-          fileSize: totalBytes > 0 ? totalBytes : record.fileSize,
+          downloadedBytes: _bytesMap[record.trackId] ?? record.downloadedBytes,
+          fileSize: _totalBytesMap[record.trackId] ?? record.fileSize,
         );
       }
       return record;
     }).toList();
 
     state = state.copyWith(downloads: updatedDownloads);
+  }
+
+  /// Clears all in-memory progress data for a track.
+  void _clearProgressMaps(int trackId) {
+    _progressMap.remove(trackId);
+    _bytesMap.remove(trackId);
+    _totalBytesMap.remove(trackId);
   }
 
   // ---------------------------------------------------------------------------
@@ -294,7 +362,7 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
   Future<void> cancel(int trackId) async {
     try {
       await _service.cancelDownload(trackId);
-      _progressMap.remove(trackId);
+      _clearProgressMaps(trackId);
     } catch (e) {
       debugPrint('[BitPerfect] Failed to cancel download: $e');
     }
@@ -340,7 +408,7 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
       }
 
       await _repository.delete(trackId);
-      _progressMap.remove(trackId);
+      _clearProgressMaps(trackId);
 
       // Update state immediately
       state = state.copyWith(
@@ -359,6 +427,8 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
 
       await _repository.deleteAll();
       _progressMap.clear();
+      _bytesMap.clear();
+      _totalBytesMap.clear();
 
       state = const DownloadsState();
     } catch (e) {
@@ -413,6 +483,7 @@ class DownloadsNotifier extends StateNotifier<DownloadsState> {
   @override
   void dispose() {
     _watchSubscription?.cancel();
+    _progressUpdateTimer?.cancel();
     super.dispose();
   }
 }

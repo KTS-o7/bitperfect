@@ -244,21 +244,31 @@ class DownloadService {
   /// Pauses an active download.
   ///
   /// Currently this cancels the download and marks it as paused.
-  /// Resume support (byte-range requests) can be added in the future.
+  /// Progress is reset to 0 since we don't support byte-range resume yet.
+  /// The partial file is deleted to avoid corruption issues.
   Future<void> pauseDownload(int trackId) async {
     final cancelToken = _activeDownloads[trackId];
     if (cancelToken != null && !cancelToken.isCancelled) {
       cancelToken.cancel('User paused download');
     }
 
-    // Update status to paused (keep progress)
+    // Update status to paused and reset progress
+    // Since we don't support byte-range resume, keeping progress would be misleading
     final record = await _repository.getByTrackId(trackId);
     if (record != null) {
-      final pausedRecord = record.copyWith(status: DownloadStatus.paused);
+      // Delete partial file since we can't resume from it
+      await _deletePartialFile(record.filePath);
+
+      final pausedRecord = record.copyWith(
+        status: DownloadStatus.paused,
+        progress: 0.0,
+        downloadedBytes: 0,
+      );
       await _repository.update(pausedRecord);
     }
 
     _activeDownloads.remove(trackId);
+    _lastReportedProgress.remove(trackId);
     debugPrint('[BitPerfect] Paused download for track $trackId');
   }
 

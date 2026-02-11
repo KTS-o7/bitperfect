@@ -25,6 +25,9 @@ class DownloadRecord extends HiveObject {
     this.completedAt,
   });
 
+  /// Cached decoded track to avoid re-parsing JSON on every access.
+  Track? _cachedTrack;
+
   /// Track ID, used as Hive key for efficient lookups.
   final int trackId;
 
@@ -65,9 +68,12 @@ class DownloadRecord extends HiveObject {
   /// Deserializes the track metadata from JSON.
   ///
   /// Returns the full [Track] object for UI display and playback.
+  /// The result is cached to avoid re-parsing JSON on every access.
   Track get track {
+    if (_cachedTrack != null) return _cachedTrack!;
     final json = jsonDecode(trackJson) as Map<String, dynamic>;
-    return Track.fromJson(json);
+    _cachedTrack = Track.fromJson(json);
+    return _cachedTrack!;
   }
 
   /// Whether this download is currently active (pending or downloading).
