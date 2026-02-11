@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'package:bitperfect/core/network/failover_client.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
 
@@ -34,8 +36,9 @@ class RecommendationsDatasource {
       for (final item in items) {
         try {
           tracks.add(Track.fromJson(item as Map<String, dynamic>));
-        } catch (_) {
-          // Skip unparseable items.
+        } catch (e) {
+          // Skip unparseable items but log for debugging.
+          debugPrint('[BitPerfect] Failed to parse recommendation track: $e');
         }
       }
     }

@@ -39,7 +39,10 @@ class HistoryNotifier extends StateNotifier<List<HistoryEntry>> {
   /// This avoids re-reading the entire history from Hive on every play.
   Future<void> record(dynamic track) async {
     // Save to repository (async, fire-and-forget for responsiveness)
-    _repository.record(track);
+    // Use catchError to avoid silent failures
+    _repository.record(track).catchError((e) {
+      debugPrint('[BitPerfect] Failed to save history: $e');
+    });
 
     // Update state incrementally
     final typedTrack = track as Track;

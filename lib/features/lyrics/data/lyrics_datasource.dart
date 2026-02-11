@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:bitperfect/core/constants/api_constants.dart';
 import 'package:bitperfect/features/lyrics/domain/lyrics_line.dart';
@@ -71,10 +72,12 @@ class LyricsRemoteDatasource {
         }
 
         return _parseLyricsResponse(fallbackResponse.data, trackId);
-      } catch (_) {
+      } catch (e) {
+        debugPrint('[BitPerfect] Lyrics fallback fetch failed: $e');
         return null;
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[BitPerfect] Lyrics fetch failed: $e');
       return null;
     }
   }

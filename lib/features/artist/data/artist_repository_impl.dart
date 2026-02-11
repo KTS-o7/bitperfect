@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'package:bitperfect/core/cache/memory_cache.dart';
 import 'package:bitperfect/features/artist/data/artist_datasource.dart';
 import 'package:bitperfect/features/artist/domain/artist_detail.dart';
@@ -40,8 +42,9 @@ class ArtistRepositoryImpl implements ArtistRepository {
       for (final item in items) {
         try {
           tracks.add(Track.fromJson(item as Map<String, dynamic>));
-        } catch (_) {
-          // Skip unparseable items.
+        } catch (e) {
+          // Skip unparseable items but log for debugging.
+          debugPrint('[BitPerfect] Failed to parse artist mix track: $e');
         }
       }
     }

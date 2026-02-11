@@ -908,7 +908,8 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       }
       _queueNotifier.playAll(tracks);
       playFromQueue(_queueNotifier.state.first.queueId);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to fetch recommendations: $e');
       if (mounted) {
         state = state.copyWith(status: PlaybackState.completed);
       }
@@ -1281,9 +1282,9 @@ class QueueNotifier extends StateNotifier<List<QueueItem>> {
         newQueue[index] = item.copyWith(manifest: manifest);
         state = newQueue;
       }
-    } catch (_) {
-      // Silently ignore pre-resolution errors. The URL will be resolved
-      // on-demand when the track starts playing.
+    } catch (e) {
+      // Pre-resolution is best-effort. Log for debugging but don't block.
+      debugPrint('[BitPerfect] Pre-resolution failed for queue item: $e');
     }
   }
 }
