@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/features/playlists/presentation/widgets/add_to_playlist_sheet.dart';
+import 'package:bitperfect/features/search/domain/track.dart';
 import 'package:bitperfect/main.dart';
 import 'package:bitperfect/shared/widgets/loading_shimmer.dart';
 import 'search_providers.dart';
@@ -386,11 +387,7 @@ class _TrackResultListState extends ConsumerState<_TrackResultList> {
     );
   }
 
-  void _showTrackContextMenu(
-    BuildContext context,
-    WidgetRef ref,
-    dynamic track,
-  ) {
+  void _showTrackContextMenu(BuildContext context, WidgetRef ref, Track track) {
     final colorScheme = Theme.of(context).colorScheme;
 
     showModalBottomSheet<void>(

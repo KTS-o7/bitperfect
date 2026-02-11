@@ -37,7 +37,7 @@ class HistoryNotifier extends StateNotifier<List<HistoryEntry>> {
   /// Records a track play and updates state incrementally.
   ///
   /// This avoids re-reading the entire history from Hive on every play.
-  Future<void> record(dynamic track) async {
+  Future<void> record(Track track) async {
     // Save to repository (async, fire-and-forget for responsiveness)
     // Use catchError to avoid silent failures
     _repository.record(track).catchError((e) {
@@ -45,11 +45,10 @@ class HistoryNotifier extends StateNotifier<List<HistoryEntry>> {
     });
 
     // Update state incrementally
-    final typedTrack = track as Track;
-    final entry = HistoryEntry(track: typedTrack);
+    final entry = HistoryEntry(track: track);
 
     // Remove existing entry for this track (dedup) and add at front
-    final updated = state.where((e) => e.track.id != typedTrack.id).toList();
+    final updated = state.where((e) => e.track.id != track.id).toList();
     updated.insert(0, entry);
 
     // Cap at max entries
