@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:bitperfect/features/library/data/history_repository.dart';
@@ -24,8 +25,13 @@ class HistoryNotifier extends StateNotifier<List<HistoryEntry>> {
   final HistoryRepository _repository;
 
   Future<void> _load() async {
-    await _repository.init();
-    state = await _repository.getAll();
+    try {
+      await _repository.init();
+      state = await _repository.getAll();
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to load history: $e');
+      state = []; // Gracefully degrade to empty list
+    }
   }
 
   /// Records a track play and updates state incrementally.
