@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:bitperfect/features/playlists/data/playlist.dart';
@@ -32,7 +33,8 @@ class PlaylistRepository {
     await init();
     try {
       return _box.values.firstWhere((p) => p.id == id);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[BitPerfect] Playlist not found for id=$id: $e');
       return null;
     }
   }
@@ -104,5 +106,13 @@ class PlaylistRepository {
   Future<void> clear() async {
     await init();
     await _box.clear();
+  }
+
+  /// Closes the Hive box. Call when the repository is no longer needed.
+  Future<void> dispose() async {
+    if (_initialized && _box.isOpen) {
+      await _box.close();
+      _initialized = false;
+    }
   }
 }

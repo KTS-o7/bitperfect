@@ -154,7 +154,8 @@ class PreferencesService {
     try {
       final list = jsonDecode(json) as List<dynamic>;
       return list.cast<String>();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to parse recent searches: $e');
       return [];
     }
   }

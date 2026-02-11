@@ -75,7 +75,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/playlist/:id',
             name: 'playlistDetail',
             builder: (context, state) {
-              final playlistId = state.pathParameters['id']!;
+              final playlistId = state.pathParameters['id'];
+              if (playlistId == null || playlistId.isEmpty) {
+                // Fallback for malformed deep links
+                return const HomePage();
+              }
               return PlaylistDetailPage(playlistId: playlistId);
             },
           ),
@@ -108,7 +112,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/album/:id',
             name: 'albumDetail',
             builder: (context, state) {
-              final albumId = state.pathParameters['id']!;
+              final albumId = state.pathParameters['id'];
+              if (albumId == null || albumId.isEmpty) {
+                // Fallback for malformed deep links
+                return const HomePage();
+              }
               return AlbumDetailPage(albumId: albumId);
             },
           ),
@@ -125,7 +133,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/artist/:id',
             name: 'artistDetail',
             builder: (context, state) {
-              final artistId = int.parse(state.pathParameters['id']!);
+              final idParam = state.pathParameters['id'];
+              if (idParam == null || idParam.isEmpty) {
+                // Fallback for malformed deep links
+                return const HomePage();
+              }
+              final artistId = int.tryParse(idParam);
+              if (artistId == null) {
+                // Invalid ID format
+                return const HomePage();
+              }
               return ArtistDetailPage(artistId: artistId);
             },
           ),

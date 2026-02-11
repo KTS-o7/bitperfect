@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:bitperfect/core/constants/app_defaults.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/features/playlists/presentation/widgets/add_to_playlist_sheet.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
@@ -340,7 +341,8 @@ class _TrackResultListState extends ConsumerState<_TrackResultList> {
   void _onScroll() {
     // The provider's state.isLoadingMore guards against duplicate requests.
     if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 300) {
+        _scrollController.position.maxScrollExtent -
+            AppDefaults.scrollLoadMoreThreshold) {
       ref.read(searchStateProvider.notifier).loadMore(0);
     }
   }
@@ -475,7 +477,8 @@ class _AlbumResultListState extends ConsumerState<_AlbumResultList> {
   void _onScroll() {
     // The provider's state.isLoadingMore guards against duplicate requests.
     if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 300) {
+        _scrollController.position.maxScrollExtent -
+            AppDefaults.scrollLoadMoreThreshold) {
       ref.read(searchStateProvider.notifier).loadMore(1);
     }
   }
@@ -547,7 +550,8 @@ class _ArtistResultListState extends ConsumerState<_ArtistResultList> {
   void _onScroll() {
     // The provider's state.isLoadingMore guards against duplicate requests.
     if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 300) {
+        _scrollController.position.maxScrollExtent -
+            AppDefaults.scrollLoadMoreThreshold) {
       ref.read(searchStateProvider.notifier).loadMore(2);
     }
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:bitperfect/core/constants/app_defaults.dart';
 import 'package:bitperfect/features/player/domain/playback_state.dart';
 import 'package:bitperfect/features/stats/presentation/stats_providers.dart';
 
@@ -25,7 +26,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     // Player-driven stats (position, buffer, state) are already reactive via
     // ref.watch inside statsProvider, so we only need setState to re-read them.
     _refreshTimer = Timer.periodic(
-      const Duration(milliseconds: 1000),
+      Duration(milliseconds: AppDefaults.statsRefreshIntervalMs),
       (_) {
         if (mounted) {
           setState(() {});
@@ -46,10 +47,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Stats for Nerds'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Stats for Nerds'), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -58,10 +56,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             title: 'Audio',
             icon: Icons.audiotrack_outlined,
             rows: [
-              _StatRow(
-                label: 'Codec',
-                value: stats.codec ?? 'N/A',
-              ),
+              _StatRow(label: 'Codec', value: stats.codec ?? 'N/A'),
               _StatRow(
                 label: 'Quality Tier',
                 value: stats.qualityTier ?? 'N/A',
@@ -96,10 +91,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                     ? '${stats.bufferHealthSeconds!.toStringAsFixed(1)}s ahead'
                     : 'N/A',
               ),
-              _StatRow(
-                label: 'MIME Type',
-                value: stats.mimeType ?? 'N/A',
-              ),
+              _StatRow(label: 'MIME Type', value: stats.mimeType ?? 'N/A'),
             ],
           ),
 
@@ -134,17 +126,15 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             title: 'Cache',
             icon: Icons.memory_outlined,
             rows: [
-              _StatRow(
-                label: 'Memory Hits',
-                value: '${stats.memoryCacheHits}',
-              ),
+              _StatRow(label: 'Memory Hits', value: '${stats.memoryCacheHits}'),
               _StatRow(
                 label: 'Memory Misses',
                 value: '${stats.memoryCacheMisses}',
               ),
               _StatRow(
                 label: 'Hit Rate',
-                value: '${(stats.memoryCacheHitRate * 100).toStringAsFixed(1)}%',
+                value:
+                    '${(stats.memoryCacheHitRate * 100).toStringAsFixed(1)}%',
               ),
             ],
           ),
@@ -220,8 +210,10 @@ class _StatsPageState extends ConsumerState<StatsPage> {
   String _formatDuration(Duration d) {
     final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    final millis =
-        (d.inMilliseconds.remainder(1000) ~/ 10).toString().padLeft(2, '0');
+    final millis = (d.inMilliseconds.remainder(1000) ~/ 10).toString().padLeft(
+      2,
+      '0',
+    );
     return '$minutes:$seconds.$millis';
   }
 }
@@ -292,10 +284,7 @@ class _SectionCard extends StatelessWidget {
 // =============================================================================
 
 class _StatRow extends StatelessWidget {
-  const _StatRow({
-    required this.label,
-    required this.value,
-  });
+  const _StatRow({required this.label, required this.value});
 
   final String label;
   final String value;

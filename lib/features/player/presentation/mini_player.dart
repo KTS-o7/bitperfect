@@ -59,7 +59,13 @@ class _MiniPlayerContent extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
 
     // Selective watches — avoid rebuilding on buffer position changes.
-    final track = ref.watch(playerStateProvider.select((s) => s.currentTrack))!;
+    final track = ref.watch(playerStateProvider.select((s) => s.currentTrack));
+
+    // Defensive null check - parent widget checks hasTrack but this guards
+    // against race conditions during state transitions.
+    if (track == null) {
+      return const SizedBox.shrink();
+    }
     final isPlaying = ref.watch(
       playerStateProvider.select((s) => s.status == PlaybackState.playing),
     );

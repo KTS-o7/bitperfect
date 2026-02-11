@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -62,8 +63,8 @@ final cacheSizeProvider = FutureProvider<CacheSizes>((ref) async {
     if (cacheDir.existsSync()) {
       tempCacheMB = await _getDirectorySizeMB(cacheDir);
     }
-  } catch (_) {
-    // Ignore errors
+  } catch (e) {
+    debugPrint('[BitPerfect] Failed to get cache directory size: $e');
   }
 
   return CacheSizes(
@@ -81,13 +82,14 @@ Future<double> _getDirectorySizeMB(Directory dir) async {
       if (entity is File) {
         try {
           totalBytes += await entity.length();
-        } catch (_) {
-          // Skip files we can't read
+        } catch (e) {
+          // Skip files we can't read (permissions, in-use, etc.)
+          debugPrint('[BitPerfect] Skipped file during size calculation: $e');
         }
       }
     }
-  } catch (_) {
-    // Ignore errors
+  } catch (e) {
+    debugPrint('[BitPerfect] Failed to iterate cache directory: $e');
   }
   return totalBytes / (1024 * 1024);
 }

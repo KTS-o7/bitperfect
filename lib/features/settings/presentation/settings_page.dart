@@ -436,7 +436,8 @@ class _CacheSection extends StatelessWidget {
             await entity.delete(recursive: true);
           }
         } catch (e) {
-          // Ignore errors for files in use
+          // Files may be in use by the player - this is expected
+          debugPrint('[BitPerfect] Skipped file during cache clear: $e');
         }
       }
     }
@@ -529,7 +530,8 @@ class _ServerHealthTile extends StatelessWidget {
     String hostname;
     try {
       hostname = Uri.parse(health.url).host;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to parse server URL: $e');
       hostname = health.url;
     }
 

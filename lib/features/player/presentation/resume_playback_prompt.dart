@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:bitperfect/core/constants/app_defaults.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
 import 'package:bitperfect/main.dart';
@@ -105,12 +106,15 @@ class _ResumePlaybackPromptState extends ConsumerState<ResumePlaybackPrompt>
           ),
         );
 
-    // Auto-dismiss after 10 seconds
-    _autoDismissTimer = Timer(const Duration(seconds: 10), () {
-      if (mounted && !_dismissed && !_resuming) {
-        _dismiss();
-      }
-    });
+    // Auto-dismiss after configured duration
+    _autoDismissTimer = Timer(
+      Duration(seconds: AppDefaults.resumePromptAutoDismissSeconds),
+      () {
+        if (mounted && !_dismissed && !_resuming) {
+          _dismiss();
+        }
+      },
+    );
   }
 
   @override

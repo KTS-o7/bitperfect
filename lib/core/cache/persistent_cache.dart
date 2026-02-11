@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 // ---------------------------------------------------------------------------
@@ -10,10 +11,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 ///
 /// Stored as a JSON string inside Hive so we avoid needing a Hive TypeAdapter.
 class CacheEntry {
-  CacheEntry({
-    required this.data,
-    DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
+  CacheEntry({required this.data, DateTime? createdAt})
+    : createdAt = createdAt ?? DateTime.now();
 
   /// The cached payload serialised as a JSON-encodable value (usually a Map).
   final dynamic data;
@@ -119,8 +118,9 @@ class PersistentCache {
       }
 
       return entry.data;
-    } catch (_) {
+    } catch (e) {
       // Corrupt entry — remove it.
+      debugPrint('[BitPerfect] Removing corrupt cache entry for key=$key: $e');
       await _box.delete(key);
       return null;
     }
@@ -158,7 +158,8 @@ class PersistentCache {
     try {
       final entry = CacheEntry.fromJsonString(raw);
       return _isEntryExpired(entry);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[BitPerfect] Corrupt cache entry detected for key=$key: $e');
       return true; // Corrupt → treat as expired.
     }
   }
@@ -190,7 +191,10 @@ class PersistentCache {
         if (_isEntryExpired(entry)) {
           keysToRemove.add(key);
         }
-      } catch (_) {
+      } catch (e) {
+        debugPrint(
+          '[BitPerfect] Marking corrupt cache entry for removal: $key',
+        );
         keysToRemove.add(key);
       }
     }

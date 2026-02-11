@@ -52,4 +52,17 @@ abstract final class AppDefaults {
 
   /// Gold color used to indicate lossless audio quality.
   static const int losslessGoldColorValue = 0xFFFFD54F;
+
+  // ---------------------------------------------------------------------------
+  // UI & Scroll Behavior
+  // ---------------------------------------------------------------------------
+
+  /// Scroll threshold in pixels before loading more items.
+  static const double scrollLoadMoreThreshold = 300.0;
+
+  /// Auto-dismiss duration for resume playback prompt in seconds.
+  static const int resumePromptAutoDismissSeconds = 10;
+
+  /// Stats page refresh interval in milliseconds.
+  static const int statsRefreshIntervalMs = 1000;
 }
