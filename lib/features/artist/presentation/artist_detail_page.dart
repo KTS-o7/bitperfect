@@ -99,15 +99,7 @@ class ArtistDetailPage extends ConsumerWidget {
                         ),
                       const SizedBox(height: 16),
                       // Play Radio button
-                      if (mixId != null)
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: () => _playArtistRadio(ref, mixId),
-                            icon: const Icon(Icons.play_arrow_rounded),
-                            label: const Text('Play Artist Radio'),
-                          ),
-                        ),
+                      if (mixId != null) _PlayArtistRadioButton(mixId: mixId),
                       const SizedBox(height: 16),
                     ],
                   ),
@@ -124,17 +116,6 @@ class ArtistDetailPage extends ConsumerWidget {
         },
       ),
     );
-  }
-
-  void _playArtistRadio(WidgetRef ref, String mixId) async {
-    final tracks = await ref.read(artistMixProvider(mixId).future);
-    if (tracks.isEmpty) return;
-
-    ref.read(queueProvider.notifier).playAll(tracks);
-    final queue = ref.read(queueProvider);
-    if (queue.isNotEmpty) {
-      ref.read(playerStateProvider.notifier).playFromQueue(queue.first.queueId);
-    }
   }
 
   String _capitalize(String s) {
@@ -171,6 +152,86 @@ class _InfoChip extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Button to play artist radio with loading state.
+class _PlayArtistRadioButton extends ConsumerStatefulWidget {
+  const _PlayArtistRadioButton({required this.mixId});
+
+  final String mixId;
+
+  @override
+  ConsumerState<_PlayArtistRadioButton> createState() =>
+      _PlayArtistRadioButtonState();
+}
+
+class _PlayArtistRadioButtonState
+    extends ConsumerState<_PlayArtistRadioButton> {
+  bool _isLoading = false;
+
+  Future<void> _playArtistRadio() async {
+    if (_isLoading) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      final tracks = await ref.read(artistMixProvider(widget.mixId).future);
+      if (tracks.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No tracks available for artist radio'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      ref.read(queueProvider.notifier).playAll(tracks);
+      final queue = ref.read(queueProvider);
+      if (queue.isNotEmpty) {
+        ref
+            .read(playerStateProvider.notifier)
+            .playFromQueue(queue.first.queueId);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to load artist radio'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      debugPrint('[BitPerfect] Failed to play artist radio: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: _isLoading ? null : _playArtistRadio,
+        icon: _isLoading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white70,
+                ),
+              )
+            : const Icon(Icons.play_arrow_rounded),
+        label: Text(_isLoading ? 'Loading...' : 'Play Artist Radio'),
+      ),
     );
   }
 }

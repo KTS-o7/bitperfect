@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -67,6 +69,25 @@ class _PlaylistDetailContent extends ConsumerWidget {
           else
             SliverReorderableList(
               itemCount: playlist.tracks.length,
+              proxyDecorator: (child, index, animation) {
+                return AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, child) {
+                    final scale = lerpDouble(1.0, 1.02, animation.value)!;
+                    final elevation = lerpDouble(0, 8, animation.value)!;
+                    return Transform.scale(
+                      scale: scale,
+                      child: Material(
+                        elevation: elevation,
+                        shadowColor: Colors.black45,
+                        borderRadius: BorderRadius.circular(8),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: child,
+                );
+              },
               itemBuilder: (context, index) {
                 final playlistTrack = playlist.tracks[index];
                 return ReorderableDragStartListener(

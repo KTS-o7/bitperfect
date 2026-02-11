@@ -424,6 +424,15 @@ class _SyncedLyricsViewState extends State<_SyncedLyricsView> {
     } catch (e) {
       // Provider lookup failed - this can happen during widget disposal.
       debugPrint('[BitPerfect] Lyrics seek failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to seek to this line'),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
     }
   }
 }
