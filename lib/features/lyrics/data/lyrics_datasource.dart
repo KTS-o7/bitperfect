@@ -10,7 +10,12 @@ import 'package:bitperfect/features/lyrics/domain/synced_lyrics.dart';
 /// because the lyrics endpoint (`lyricsplus.prjktla.workers.dev`) is a
 /// separate service from the music streaming API servers.
 class LyricsRemoteDatasource {
-  LyricsRemoteDatasource({Dio? dio}) : _dio = dio ?? Dio();
+  LyricsRemoteDatasource({Dio? dio}) : _dio = dio ?? Dio() {
+    // Set default timeouts to prevent hanging requests.
+    _dio.options.connectTimeout = const Duration(seconds: 10);
+    _dio.options.receiveTimeout = const Duration(seconds: 30);
+    _dio.options.sendTimeout = const Duration(seconds: 10);
+  }
 
   final Dio _dio;
 
@@ -53,10 +58,7 @@ class LyricsRemoteDatasource {
       try {
         final fallbackResponse = await _dio.get<dynamic>(
           ApiConstants.lyricsUrl,
-          queryParameters: {
-            'title': trackTitle,
-            'artist': artistName,
-          },
+          queryParameters: {'title': trackTitle, 'artist': artistName},
           options: Options(
             receiveTimeout: const Duration(seconds: 10),
             connectTimeout: const Duration(seconds: 10),
@@ -113,9 +115,7 @@ class LyricsRemoteDatasource {
       }
 
       if (lines.isNotEmpty) {
-        lines.sort(
-          (a, b) => a.startTime.compareTo(b.startTime),
-        );
+        lines.sort((a, b) => a.startTime.compareTo(b.startTime));
         return SyncedLyrics(
           trackId: trackId,
           lines: lines,
@@ -151,10 +151,8 @@ class LyricsRemoteDatasource {
           trackId: trackId,
           lines: lines
               .map(
-                (text) => LyricsLine(
-                  startTime: Duration.zero,
-                  text: text.trim(),
-                ),
+                (text) =>
+                    LyricsLine(startTime: Duration.zero, text: text.trim()),
               )
               .toList(),
           isTimeSynced: false,
@@ -213,11 +211,7 @@ class LyricsRemoteDatasource {
     // Sort by start time.
     lines.sort((a, b) => a.startTime.compareTo(b.startTime));
 
-    return SyncedLyrics(
-      trackId: trackId,
-      lines: lines,
-      isTimeSynced: true,
-    );
+    return SyncedLyrics(trackId: trackId, lines: lines, isTimeSynced: true);
   }
 
   /// Disposes the underlying Dio client.

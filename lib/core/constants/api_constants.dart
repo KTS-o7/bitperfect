@@ -45,11 +45,7 @@ class ApiConstants {
     int offset = 0,
     int limit = 20,
   }) {
-    return {
-      's': query,
-      'offset': offset,
-      'limit': limit,
-    };
+    return {'s': query, 'offset': offset, 'limit': limit};
   }
 
   /// Build query parameters for an **album** search.
@@ -58,11 +54,7 @@ class ApiConstants {
     int offset = 0,
     int limit = 20,
   }) {
-    return {
-      'al': query,
-      'offset': offset,
-      'limit': limit,
-    };
+    return {'al': query, 'offset': offset, 'limit': limit};
   }
 
   /// Build query parameters for an **artist** search.
@@ -71,11 +63,7 @@ class ApiConstants {
     int offset = 0,
     int limit = 20,
   }) {
-    return {
-      'a': query,
-      'offset': offset,
-      'limit': limit,
-    };
+    return {'a': query, 'offset': offset, 'limit': limit};
   }
 
   // ---------------------------------------------------------------------------
@@ -103,18 +91,14 @@ class ApiConstants {
     String trackId,
     String quality,
   ) {
-    return {
-      'id': trackId,
-      'quality': quality,
-    };
+    return {'id': trackId, 'quality': quality};
   }
 
   // ---------------------------------------------------------------------------
   // Lyrics API
   // ---------------------------------------------------------------------------
 
-  static const String lyricsBaseUrl =
-      'https://lyricsplus.prjktla.workers.dev';
+  static const String lyricsBaseUrl = 'https://lyricsplus.prjktla.workers.dev';
 
   static const String lyricsPath = '/v2/lyrics/get';
 
@@ -148,4 +132,7 @@ class ApiConstants {
 
   /// Receive timeout per request (milliseconds).
   static const int receiveTimeoutMs = 15000;
+
+  /// Send timeout per request (milliseconds).
+  static const int sendTimeoutMs = 30000;
 }
