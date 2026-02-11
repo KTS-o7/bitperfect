@@ -325,7 +325,22 @@ class _ArtistMixTrackList extends ConsumerWidget {
           ),
         ),
       ),
-      error: (_, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+      error: (error, stack) => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Icon(Icons.error_outline, color: colorScheme.error),
+              const SizedBox(height: 8),
+              Text('Could not load artist mix', style: textTheme.bodyMedium),
+              TextButton(
+                onPressed: () => ref.invalidate(artistMixProvider(mixId)),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      ),
       data: (tracks) {
         if (tracks.isEmpty) {
           return const SliverToBoxAdapter(child: SizedBox.shrink());
