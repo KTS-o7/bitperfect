@@ -52,8 +52,9 @@ class ServerHealth {
   void markRateLimited({int? retryAfterSeconds}) {
     isRateLimited = true;
     if (retryAfterSeconds != null) {
-      rateLimitExpiry =
-          DateTime.now().add(Duration(seconds: retryAfterSeconds));
+      rateLimitExpiry = DateTime.now().add(
+        Duration(seconds: retryAfterSeconds),
+      );
     } else {
       // Default cool-down: 60 seconds.
       rateLimitExpiry = DateTime.now().add(const Duration(seconds: 60));
@@ -91,17 +92,20 @@ class ServerHealth {
 /// A Dio-based HTTP client that cycles through multiple server instances,
 /// retrying failed requests with exponential backoff and health-aware ordering.
 class FailoverClient {
-  FailoverClient({
-    List<String>? serverUrls,
-    Dio? dio,
-  }) : _serverUrls = serverUrls ?? ApiConstants.serverUrls {
+  FailoverClient({List<String>? serverUrls, Dio? dio})
+    : _serverUrls = serverUrls ?? ApiConstants.serverUrls {
     _dio = dio ?? Dio();
 
     // Apply default timeouts.
-    _dio.options.connectTimeout =
-        const Duration(milliseconds: ApiConstants.connectTimeoutMs);
-    _dio.options.receiveTimeout =
-        const Duration(milliseconds: ApiConstants.receiveTimeoutMs);
+    _dio.options.connectTimeout = const Duration(
+      milliseconds: ApiConstants.connectTimeoutMs,
+    );
+    _dio.options.receiveTimeout = const Duration(
+      milliseconds: ApiConstants.receiveTimeoutMs,
+    );
+    _dio.options.sendTimeout = const Duration(
+      milliseconds: ApiConstants.sendTimeoutMs,
+    );
 
     // Initialise health map for every server.
     for (final url in _serverUrls) {
@@ -175,9 +179,7 @@ class FailoverClient {
           );
           stopwatch.stop();
 
-          health.recordSuccess(
-            stopwatch.elapsedMilliseconds.toDouble(),
-          );
+          health.recordSuccess(stopwatch.elapsedMilliseconds.toDouble());
 
           return response;
         } on DioException catch (e) {
@@ -196,6 +198,19 @@ class FailoverClient {
           if (statusCode == 401) {
             health.recordFailure();
             break;
+          }
+
+          // --- Client error (4xx except 401/429) — no point retrying ------
+          // 400 Bad Request, 403 Forbidden, 404 Not Found, etc.
+          // These won't be fixed by retrying on different servers.
+          if (statusCode != null && statusCode >= 400 && statusCode < 500) {
+            health.recordFailure();
+            throw DioException(
+              requestOptions: e.requestOptions,
+              response: e.response,
+              type: DioExceptionType.badResponse,
+              error: 'Client error: $statusCode',
+            );
           }
 
           // --- Server error (5xx) — retry with backoff --------------------
