@@ -48,3 +48,19 @@ app.*.map.json
 android/key.properties
 android/*.jks
 *.keystore
+
+# Environment files
+.env
+.env.*
+*.env
+
+# Generated files
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+
+# Flutter plugins
+.flutter-plugins
+
+# Exceptions to above rules
+!.gitkeep
