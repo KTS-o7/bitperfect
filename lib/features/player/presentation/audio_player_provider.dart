@@ -15,6 +15,7 @@ import 'package:bitperfect/features/player/data/stream_repository_impl.dart';
 import 'package:bitperfect/features/player/domain/playback_state.dart';
 import 'package:bitperfect/features/player/domain/queue_item.dart';
 import 'package:bitperfect/features/player/domain/stream_manifest.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:bitperfect/core/audio/audio_session_manager.dart';
 import 'package:bitperfect/features/player/presentation/audio_handler.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
@@ -130,12 +131,19 @@ final listeningStatsRepositoryProvider = Provider<ListeningStatsRepository>((
 final playerStateProvider = StateNotifierProvider<PlayerNotifier, PlayerState>((
   ref,
 ) {
+  AudioSessionManager? audioSessionManager;
+  try {
+    audioSessionManager = ref.watch(audioSessionManagerProvider);
+  } catch (_) {
+    // Provider not overridden yet, will be null
+  }
   return PlayerNotifier(
     player: ref.watch(audioPlayerProvider),
     repository: ref.watch(streamRepositoryProvider),
     qualityRef: ref,
     audioHandler: ref.watch(audioHandlerProvider),
     queueNotifier: ref.watch(queueProvider.notifier),
+    audioSessionManager: audioSessionManager,
   );
 });
 
@@ -172,11 +180,13 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     required Ref qualityRef,
     required BitPerfectAudioHandler audioHandler,
     required QueueNotifier queueNotifier,
+    AudioSessionManager? audioSessionManager,
   }) : _player = player,
        _repository = repository,
        _qualityRef = qualityRef,
        _audioHandler = audioHandler,
        _queueNotifier = queueNotifier,
+       _audioSessionManager = audioSessionManager,
        super(PlayerState.initial) {
     _init();
   }
@@ -186,6 +196,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   final Ref _qualityRef;
   final BitPerfectAudioHandler _audioHandler;
   final QueueNotifier _queueNotifier;
+  final AudioSessionManager? _audioSessionManager;
 
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
@@ -232,6 +243,13 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
 
   /// Number of consecutive stall checks with no progress.
   int _stallCheckCount = 0;
+
+  /// Whether playback was active before an interruption (for resume logic).
+  bool _wasPlayingBeforeInterruption = false;
+
+  /// Subscriptions to audio session events.
+  StreamSubscription<AudioInterruptionEvent>? _interruptionSubscription;
+  StreamSubscription<void>? _becomingNoisySubscription;
 
   // -------------------------------------------------------------------------
   // Initialisation
@@ -385,6 +403,46 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         }
       }),
     );
+
+    // -- Audio session interruption handling ---------------------------------
+    _setupAudioSessionListeners();
+  }
+
+  /// Sets up listeners for audio interruptions and headphone disconnects.
+  void _setupAudioSessionListeners() {
+    final manager = _audioSessionManager;
+    if (manager == null || !manager.isConfigured) return;
+
+    // Handle audio interruptions (phone calls, other apps)
+    _interruptionSubscription = manager.interruptionStream.listen((event) {
+      if (!mounted) return;
+
+      if (event.begin) {
+        // Interruption started
+        _wasPlayingBeforeInterruption = state.status == PlaybackState.playing;
+        if (_wasPlayingBeforeInterruption) {
+          debugPrint('[BitPerfect] Audio interrupted, pausing playback');
+          pause();
+        }
+      } else {
+        // Interruption ended
+        if (_wasPlayingBeforeInterruption &&
+            event.type != AudioInterruptionType.unknown) {
+          debugPrint('[BitPerfect] Interruption ended, resuming playback');
+          resume();
+        }
+        _wasPlayingBeforeInterruption = false;
+      }
+    });
+
+    // Handle headphone disconnect (becoming noisy)
+    _becomingNoisySubscription = manager.becomingNoisyStream.listen((_) {
+      if (!mounted) return;
+      if (state.status == PlaybackState.playing) {
+        debugPrint('[BitPerfect] Headphones disconnected, pausing playback');
+        pause();
+      }
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -972,6 +1030,10 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
 
   @override
   void dispose() {
+    // Cancel audio session subscriptions
+    _interruptionSubscription?.cancel();
+    _becomingNoisySubscription?.cancel();
+
     // Cancel timers
     _saveStateDebounceTimer?.cancel();
     _stallDetectionTimer?.cancel();
