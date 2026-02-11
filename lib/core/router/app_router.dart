@@ -17,6 +17,7 @@ import 'package:bitperfect/features/playlists/presentation/playlists_page.dart';
 import 'package:bitperfect/features/playlists/presentation/playlist_detail_page.dart';
 import 'package:bitperfect/features/player/presentation/mini_player.dart';
 import 'package:bitperfect/features/player/presentation/resume_playback_prompt.dart';
+import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/shared/widgets/offline_banner.dart';
 
 /// Global navigator key used by GoRouter and available to the rest of the app
@@ -78,7 +79,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final playlistId = state.pathParameters['id'];
               if (playlistId == null || playlistId.isEmpty) {
                 // Fallback for malformed deep links
-                return const HomePage();
+                return const _InvalidLinkPage(message: 'Invalid playlist link');
               }
               return PlaylistDetailPage(playlistId: playlistId);
             },
@@ -115,7 +116,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final albumId = state.pathParameters['id'];
               if (albumId == null || albumId.isEmpty) {
                 // Fallback for malformed deep links
-                return const HomePage();
+                return const _InvalidLinkPage(message: 'Invalid album link');
               }
               return AlbumDetailPage(albumId: albumId);
             },
@@ -136,12 +137,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               final idParam = state.pathParameters['id'];
               if (idParam == null || idParam.isEmpty) {
                 // Fallback for malformed deep links
-                return const HomePage();
+                return const _InvalidLinkPage(message: 'Invalid artist link');
               }
               final artistId = int.tryParse(idParam);
               if (artistId == null) {
                 // Invalid ID format
-                return const HomePage();
+                return const _InvalidLinkPage(
+                  message: 'Invalid artist ID format',
+                );
               }
               return ArtistDetailPage(artistId: artistId);
             },
@@ -261,7 +264,8 @@ class _NavItem {
 
 /// A scaffold that places the [MiniPlayer] widget at the bottom of the screen,
 /// a [BottomNavigationBar] below it, and renders the current routed [child].
-class _MiniPlayerShell extends StatelessWidget {
+/// Also listens for playback errors and shows SnackBar notifications.
+class _MiniPlayerShell extends ConsumerWidget {
   const _MiniPlayerShell({required this.routerState, required this.child});
 
   final GoRouterState routerState;
@@ -294,9 +298,31 @@ class _MiniPlayerShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final currentIndex = _currentIndex();
+
+    // Listen to playback error stream and show SnackBar notifications
+    ref.listen(playbackErrorStreamProvider, (previous, next) {
+      next.whenData((errorMessage) {
+        // Only show if this is a new error (not initial load)
+        if (previous?.hasValue == true) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(errorMessage),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+              action: SnackBarAction(
+                label: 'Dismiss',
+                onPressed: () {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                },
+              ),
+            ),
+          );
+        }
+      });
+    });
 
     return Scaffold(
       body: Column(
@@ -343,6 +369,59 @@ class _MiniPlayerShell extends StatelessWidget {
               ),
             )
             .toList(),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Invalid Link Page
+// ---------------------------------------------------------------------------
+
+/// A page shown when a deep link has invalid or missing parameters.
+/// Shows an error message and provides a button to go to the home page.
+class _InvalidLinkPage extends StatelessWidget {
+  const _InvalidLinkPage({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Invalid Link')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.link_off_rounded, size: 64, color: colorScheme.error),
+              const SizedBox(height: 16),
+              Text(
+                message,
+                style: textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'The link you followed is invalid or incomplete.',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: () => context.go('/'),
+                icon: const Icon(Icons.home_rounded),
+                label: const Text('Go to Home'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

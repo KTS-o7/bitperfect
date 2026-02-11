@@ -34,7 +34,13 @@ class _SearchPageState extends ConsumerState<SearchPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    // Initialize tab controller with preserved tab index
+    final savedTabIndex = ref.read(searchTabProvider);
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: savedTabIndex.clamp(0, 2),
+    );
     _textController = TextEditingController();
     _focusNode = FocusNode();
 

@@ -109,6 +109,14 @@ final bufferDurationProvider = StateProvider<int>((ref) => 30);
 /// Connectivity instance for checking network type.
 final connectivityProvider = Provider<Connectivity>((ref) => Connectivity());
 
+/// Stream of playback error messages for UI notifications.
+///
+/// Widgets can listen to this to show SnackBars when playback fails.
+final playbackErrorStreamProvider = StreamProvider<String>((ref) {
+  final notifier = ref.watch(playerStateProvider.notifier);
+  return notifier.errorStream;
+});
+
 /// Recommendations data source for auto-play.
 final recommendationsDatasourceProvider = Provider<RecommendationsDatasource>((
   ref,
@@ -199,6 +207,19 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   final AudioSessionManager? _audioSessionManager;
 
   final List<StreamSubscription<dynamic>> _subscriptions = [];
+
+  /// Stream controller for emitting error messages to the UI.
+  final _errorStreamController = StreamController<String>.broadcast();
+
+  /// Stream of error messages that widgets can listen to for SnackBar notifications.
+  Stream<String> get errorStream => _errorStreamController.stream;
+
+  /// Sets error state and emits to error stream for UI notification.
+  void _setError(dynamic error) {
+    final message = error is String ? error : _friendlyError(error);
+    state = state.copyWith(status: PlaybackState.error, errorMessage: message);
+    _errorStreamController.add(message);
+  }
 
   /// Maximum 403-recovery retries allowed per track play attempt.
   static const int _maxRetries = 2;
@@ -506,10 +527,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       _queueNotifier.preResolveUpcoming();
     } catch (e) {
       if (!mounted) return;
-      state = state.copyWith(
-        status: PlaybackState.error,
-        errorMessage: _friendlyError(e),
-      );
+      _setError(e);
     }
   }
 
@@ -547,10 +565,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         _queueNotifier.preResolveUpcoming();
       } catch (e) {
         if (!mounted) return;
-        state = state.copyWith(
-          status: PlaybackState.error,
-          errorMessage: _friendlyError(e),
-        );
+        _setError(e);
       }
     } else {
       // Need to resolve the stream URL first.
@@ -608,10 +623,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       _stallRecoveryAttempts = 0;
     } catch (e) {
       if (mounted) {
-        state = state.copyWith(
-          status: PlaybackState.error,
-          errorMessage: 'Playback recovery failed. Please try again.',
-        );
+        _setError('Playback recovery failed. Please try again.');
       }
     }
   }
@@ -627,10 +639,8 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     _stallRecoveryAttempts++;
     if (_stallRecoveryAttempts > _maxStallRecoveryAttempts) {
       debugPrint('[BitPerfect] Max stall recovery attempts reached');
-      state = state.copyWith(
-        status: PlaybackState.error,
-        errorMessage:
-            'Playback stalled. Please check your connection and try again.',
+      _setError(
+        'Playback stalled. Please check your connection and try again.',
       );
       _stallRecoveryAttempts = 0;
       return;
@@ -756,10 +766,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         // If force quality is enabled, don't fall back - show error immediately
         if (forceQuality) {
           if (mounted) {
-            state = state.copyWith(
-              status: PlaybackState.error,
-              errorMessage: '${tier.label} quality unavailable for this track',
-            );
+            _setError('${tier.label} quality unavailable for this track');
           }
           return null;
         }
@@ -773,10 +780,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
 
         // All tiers exhausted.
         if (mounted) {
-          state = state.copyWith(
-            status: PlaybackState.error,
-            errorMessage: _friendlyError(e),
-          );
+          _setError(e);
         }
         return null;
       }
@@ -850,17 +854,11 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
           await _setSourceAndPlay(manifest, track);
         } catch (e2) {
           if (!mounted) return;
-          state = state.copyWith(
-            status: PlaybackState.error,
-            errorMessage: _friendlyError(e2),
-          );
+          _setError(e2);
         }
       } else {
         if (!mounted) return;
-        state = state.copyWith(
-          status: PlaybackState.error,
-          errorMessage: _friendlyError(e),
-        );
+        _setError(e);
       }
     }
   }
@@ -1086,6 +1084,10 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       sub.cancel();
     }
     _subscriptions.clear();
+
+    // Close the error stream controller
+    _errorStreamController.close();
+
     super.dispose();
   }
 }
