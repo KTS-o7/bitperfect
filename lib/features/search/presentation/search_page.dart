@@ -322,7 +322,6 @@ class _TrackResultList extends ConsumerStatefulWidget {
 
 class _TrackResultListState extends ConsumerState<_TrackResultList> {
   final ScrollController _scrollController = ScrollController();
-  bool _isLoadingMore = false;
 
   @override
   void initState() {
@@ -338,13 +337,10 @@ class _TrackResultListState extends ConsumerState<_TrackResultList> {
   }
 
   void _onScroll() {
-    if (_isLoadingMore) return;
+    // The provider's state.isLoadingMore guards against duplicate requests.
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 300) {
-      _isLoadingMore = true;
-      ref.read(searchStateProvider.notifier).loadMore(0).whenComplete(() {
-        _isLoadingMore = false;
-      });
+      ref.read(searchStateProvider.notifier).loadMore(0);
     }
   }
 
@@ -465,7 +461,6 @@ class _AlbumResultList extends ConsumerStatefulWidget {
 
 class _AlbumResultListState extends ConsumerState<_AlbumResultList> {
   final ScrollController _scrollController = ScrollController();
-  bool _isLoadingMore = false;
 
   @override
   void initState() {
@@ -481,13 +476,10 @@ class _AlbumResultListState extends ConsumerState<_AlbumResultList> {
   }
 
   void _onScroll() {
-    if (_isLoadingMore) return;
+    // The provider's state.isLoadingMore guards against duplicate requests.
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 300) {
-      _isLoadingMore = true;
-      ref.read(searchStateProvider.notifier).loadMore(1).whenComplete(() {
-        _isLoadingMore = false;
-      });
+      ref.read(searchStateProvider.notifier).loadMore(1);
     }
   }
 
@@ -541,7 +533,6 @@ class _ArtistResultList extends ConsumerStatefulWidget {
 
 class _ArtistResultListState extends ConsumerState<_ArtistResultList> {
   final ScrollController _scrollController = ScrollController();
-  bool _isLoadingMore = false;
 
   @override
   void initState() {
@@ -557,13 +548,10 @@ class _ArtistResultListState extends ConsumerState<_ArtistResultList> {
   }
 
   void _onScroll() {
-    if (_isLoadingMore) return;
+    // The provider's state.isLoadingMore guards against duplicate requests.
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 300) {
-      _isLoadingMore = true;
-      ref.read(searchStateProvider.notifier).loadMore(2).whenComplete(() {
-        _isLoadingMore = false;
-      });
+      ref.read(searchStateProvider.notifier).loadMore(2);
     }
   }
 
