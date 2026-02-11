@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bitperfect/app.dart';
 import 'package:bitperfect/core/audio/audio_session_manager.dart';
+import 'package:bitperfect/core/lifecycle/app_lifecycle_observer.dart';
 import 'package:bitperfect/core/storage/preferences_service.dart';
 import 'package:bitperfect/features/player/presentation/audio_handler.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
@@ -97,6 +98,23 @@ void main() {
       // -- Audio Session configuration (for interruptions) -------------------
       final audioSessionManager = AudioSessionManager();
       await audioSessionManager.configure();
+
+      // -- App lifecycle observer for saving state on background ------------
+      late AppLifecycleObserver lifecycleObserver;
+      lifecycleObserver = AppLifecycleObserver(
+        onPaused: () {
+          debugPrint('[BitPerfect] App paused, saving state');
+          // PlayerNotifier will save state via its own mechanisms
+        },
+        onDetached: () {
+          debugPrint('[BitPerfect] App detached, cleaning up');
+          audioPlayer.dispose();
+          audioHandler.dispose();
+          audioSessionManager.dispose();
+          lifecycleObserver.unregister();
+        },
+      );
+      lifecycleObserver.register();
 
       // -- Flutter error handling ---------------------------------------------
       FlutterError.onError = (FlutterErrorDetails details) {
