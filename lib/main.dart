@@ -9,6 +9,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bitperfect/app.dart';
+import 'package:bitperfect/core/audio/audio_session_manager.dart';
 import 'package:bitperfect/core/storage/preferences_service.dart';
 import 'package:bitperfect/features/player/presentation/audio_handler.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
@@ -93,6 +94,10 @@ void main() {
         audioHandler = BitPerfectAudioHandler(audioPlayer);
       }
 
+      // -- Audio Session configuration (for interruptions) -------------------
+      final audioSessionManager = AudioSessionManager();
+      await audioSessionManager.configure();
+
       // -- Flutter error handling ---------------------------------------------
       FlutterError.onError = (FlutterErrorDetails details) {
         FlutterError.presentError(details);
@@ -113,6 +118,7 @@ void main() {
             // Override audio player and handler with pre-initialized instances
             audioPlayerProvider.overrideWithValue(audioPlayer),
             audioHandlerProvider.overrideWithValue(audioHandler),
+            audioSessionManagerProvider.overrideWithValue(audioSessionManager),
             qualityPreferenceProvider.overrideWith(
               (ref) => prefsService.quality,
             ),

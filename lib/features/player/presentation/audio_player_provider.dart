@@ -15,6 +15,7 @@ import 'package:bitperfect/features/player/data/stream_repository_impl.dart';
 import 'package:bitperfect/features/player/domain/playback_state.dart';
 import 'package:bitperfect/features/player/domain/queue_item.dart';
 import 'package:bitperfect/features/player/domain/stream_manifest.dart';
+import 'package:bitperfect/core/audio/audio_session_manager.dart';
 import 'package:bitperfect/features/player/presentation/audio_handler.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
 import 'package:bitperfect/features/library/presentation/history_providers.dart';
@@ -50,6 +51,15 @@ final audioHandlerProvider = Provider<BitPerfectAudioHandler>((ref) {
   // This will be overridden in main.dart
   throw UnimplementedError(
     'audioHandlerProvider must be overridden with the AudioService-initialized handler',
+  );
+});
+
+/// Audio session manager for handling interruptions and headphone disconnects.
+/// IMPORTANT: This provider must be overridden in main.dart with the
+/// configured AudioSessionManager instance.
+final audioSessionManagerProvider = Provider<AudioSessionManager>((ref) {
+  throw UnimplementedError(
+    'audioSessionManagerProvider must be overridden with configured manager',
   );
 });
 
