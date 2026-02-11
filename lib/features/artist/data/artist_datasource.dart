@@ -12,7 +12,13 @@ class ArtistRemoteDatasource {
       '/artist/',
       queryParameters: {'id': artistId},
     );
-    return response.data!;
+    final data = response.data;
+    if (data == null) {
+      throw const FormatException(
+        'Server returned null response for artist details',
+      );
+    }
+    return data;
   }
 
   /// Fetches an artist mix from GET /mix/?id={mixId}.
@@ -21,6 +27,12 @@ class ArtistRemoteDatasource {
       '/mix/',
       queryParameters: {'id': mixId},
     );
-    return response.data!;
+    final data = response.data;
+    if (data == null) {
+      throw const FormatException(
+        'Server returned null response for top tracks',
+      );
+    }
+    return data;
   }
 }

@@ -14,12 +14,20 @@ class RecommendationsDatasource {
       queryParameters: {'id': trackId},
     );
 
-    final data = response.data!;
+    final data = response.data;
+    if (data == null) {
+      throw const FormatException(
+        'Server returned null response for recommendations',
+      );
+    }
     final tracks = <Track>[];
 
     // Try common response shapes.
-    final items = data['items'] as List<dynamic>? ??
-        (data['data'] is Map ? (data['data'] as Map)['items'] as List<dynamic>? : null) ??
+    final items =
+        data['items'] as List<dynamic>? ??
+        (data['data'] is Map
+            ? (data['data'] as Map)['items'] as List<dynamic>?
+            : null) ??
         (data['data'] is List ? data['data'] as List<dynamic> : null);
 
     if (items != null) {

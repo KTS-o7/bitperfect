@@ -12,7 +12,7 @@ import '../domain/track.dart';
 /// response envelopes into domain models.
 class SearchRemoteDatasource {
   const SearchRemoteDatasource({required FailoverClient client})
-      : _client = client;
+    : _client = client;
 
   final FailoverClient _client;
 
@@ -43,7 +43,12 @@ class SearchRemoteDatasource {
       ),
     );
 
-    final json = response.data!;
+    final json = response.data;
+    if (json == null) {
+      throw const FormatException(
+        'Server returned null response for track search',
+      );
+    }
     final data = json['data'] as Map<String, dynamic>;
 
     final items = data['items'] as List<dynamic>? ?? [];
@@ -86,7 +91,12 @@ class SearchRemoteDatasource {
       ),
     );
 
-    final json = response.data!;
+    final json = response.data;
+    if (json == null) {
+      throw const FormatException(
+        'Server returned null response for album search',
+      );
+    }
     final data = json['data'] as Map<String, dynamic>;
     final albumsWrapper = data['albums'] as Map<String, dynamic>;
 
@@ -130,7 +140,12 @@ class SearchRemoteDatasource {
       ),
     );
 
-    final json = response.data!;
+    final json = response.data;
+    if (json == null) {
+      throw const FormatException(
+        'Server returned null response for artist search',
+      );
+    }
     final data = json['data'] as Map<String, dynamic>;
     final artistsWrapper = data['artists'] as Map<String, dynamic>;
 
