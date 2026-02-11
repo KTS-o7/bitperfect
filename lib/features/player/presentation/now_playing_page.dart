@@ -12,6 +12,8 @@ import 'package:bitperfect/features/player/domain/stream_manifest.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
 import 'package:bitperfect/shared/widgets/cover_art_image.dart';
 
+import 'package:bitperfect/features/downloads/domain/download_status.dart';
+import 'package:bitperfect/features/downloads/presentation/downloads_providers.dart';
 import 'package:bitperfect/features/library/presentation/favorites_providers.dart';
 import 'package:bitperfect/features/player/presentation/sleep_timer_provider.dart';
 import 'package:bitperfect/features/playlists/presentation/widgets/add_to_playlist_sheet.dart';
@@ -345,6 +347,15 @@ class _TrackInfoSection extends ConsumerWidget {
           )
         : false;
 
+    // Watch download status for current track
+    final downloadStatus = track != null
+        ? ref.watch(trackDownloadStatusProvider(track!.id))
+        : null;
+    final isDownloaded = downloadStatus == DownloadStatus.completed;
+    final isDownloading =
+        downloadStatus == DownloadStatus.downloading ||
+        downloadStatus == DownloadStatus.pending;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Column(
@@ -354,20 +365,82 @@ class _TrackInfoSection extends ConsumerWidget {
             children: [
               // Add to playlist button
               SizedBox(
-                width: 48,
-                height: 48,
+                width: 40,
+                height: 40,
                 child: track != null
                     ? IconButton(
                         icon: Icon(
                           Icons.playlist_add_rounded,
                           color: colorScheme.onSurfaceVariant,
-                          size: 22,
+                          size: 20,
                         ),
                         onPressed: () {
                           HapticFeedback.selectionClick();
                           showAddToPlaylistSheet(context, track!);
                         },
                         tooltip: 'Add to playlist',
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              // Download button
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: track != null
+                    ? IconButton(
+                        icon: isDownloading
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colorScheme.primary,
+                                ),
+                              )
+                            : Icon(
+                                isDownloaded
+                                    ? Icons.download_done_rounded
+                                    : Icons.download_outlined,
+                                color: isDownloaded
+                                    ? colorScheme.primary
+                                    : colorScheme.onSurfaceVariant,
+                                size: 20,
+                              ),
+                        onPressed: () async {
+                          HapticFeedback.selectionClick();
+                          if (isDownloaded) {
+                            // Show snackbar that track is already downloaded
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Track already downloaded'),
+                                behavior: SnackBarBehavior.floating,
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          } else if (!isDownloading) {
+                            final success = await ref
+                                .read(downloadsProvider.notifier)
+                                .download(track!);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    success
+                                        ? 'Downloading "${track!.title}"'
+                                        : 'Failed to start download',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        tooltip: isDownloaded
+                            ? 'Downloaded'
+                            : isDownloading
+                            ? 'Downloading...'
+                            : 'Download',
                       )
                     : const SizedBox.shrink(),
               ),
@@ -384,8 +457,8 @@ class _TrackInfoSection extends ConsumerWidget {
               ),
               // Favorite button
               SizedBox(
-                width: 48,
-                height: 48,
+                width: 40,
+                height: 40,
                 child: track != null
                     ? IconButton(
                         icon: Icon(
@@ -395,7 +468,7 @@ class _TrackInfoSection extends ConsumerWidget {
                           color: isFav
                               ? Colors.red
                               : colorScheme.onSurfaceVariant,
-                          size: 22,
+                          size: 20,
                         ),
                         onPressed: () async {
                           HapticFeedback.selectionClick();
@@ -418,6 +491,8 @@ class _TrackInfoSection extends ConsumerWidget {
                       )
                     : const SizedBox.shrink(),
               ),
+              // Placeholder for symmetry
+              const SizedBox(width: 40, height: 40),
             ],
           ),
           const SizedBox(height: 4),

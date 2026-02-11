@@ -8,6 +8,7 @@ import 'package:bitperfect/features/album/domain/album_detail.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/features/playlists/presentation/widgets/add_to_playlist_sheet.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
+import 'package:bitperfect/features/downloads/domain/download_status.dart';
 import 'package:bitperfect/features/downloads/presentation/downloads_providers.dart';
 import 'package:bitperfect/shared/widgets/cover_art_image.dart';
 import 'package:bitperfect/shared/widgets/error_display.dart';
@@ -93,7 +94,7 @@ class _AlbumDetailContent extends ConsumerWidget {
             ),
           ),
 
-          // -- Action buttons: Play All / Shuffle ---------------------------
+          // -- Action buttons: Play All / Shuffle / Download -----------------
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -103,13 +104,13 @@ class _AlbumDetailContent extends ConsumerWidget {
                     child: FilledButton.icon(
                       onPressed: () => _playAll(ref, tracks, shuffle: false),
                       icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('Play All'),
+                      label: const Text('Play'),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.tonalIcon(
                       onPressed: () => _playAll(ref, tracks, shuffle: true),
@@ -120,6 +121,9 @@ class _AlbumDetailContent extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  // Download All button
+                  _DownloadAllButton(tracks: tracks),
                 ],
               ),
             ),
@@ -246,6 +250,99 @@ class _AlbumDetailContent extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Download All button
+// ---------------------------------------------------------------------------
+
+class _DownloadAllButton extends ConsumerWidget {
+  const _DownloadAllButton({required this.tracks});
+
+  final List<Track> tracks;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    // Count how many tracks are already downloaded or downloading
+    final downloadedCount = tracks.where((track) {
+      final status = ref.watch(trackDownloadStatusProvider(track.id));
+      return status == DownloadStatus.completed ||
+          status == DownloadStatus.downloading ||
+          status == DownloadStatus.pending;
+    }).length;
+
+    final allDownloaded = downloadedCount == tracks.length;
+    final someDownloading = downloadedCount > 0 && !allDownloaded;
+
+    return FilledButton.tonalIcon(
+      onPressed: allDownloaded ? null : () => _downloadAll(context, ref),
+      icon: Icon(
+        allDownloaded ? Icons.download_done_rounded : Icons.download_rounded,
+        size: 20,
+      ),
+      label: Text(
+        allDownloaded
+            ? 'Done'
+            : someDownloading
+            ? '$downloadedCount/${tracks.length}'
+            : 'Save',
+      ),
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+        backgroundColor: allDownloaded
+            ? colorScheme.surfaceContainerHighest
+            : null,
+      ),
+    );
+  }
+
+  Future<void> _downloadAll(BuildContext context, WidgetRef ref) async {
+    HapticFeedback.lightImpact();
+
+    // Get tracks that aren't already downloaded or downloading
+    final tracksToDownload = <Track>[];
+    for (final track in tracks) {
+      final status = ref.read(trackDownloadStatusProvider(track.id));
+      if (status == null ||
+          status == DownloadStatus.cancelled ||
+          status == DownloadStatus.failed) {
+        tracksToDownload.add(track);
+      }
+    }
+
+    if (tracksToDownload.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('All tracks already downloaded'),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    // Start downloading all tracks
+    final notifier = ref.read(downloadsProvider.notifier);
+    int successCount = 0;
+    for (final track in tracksToDownload) {
+      final success = await notifier.download(track);
+      if (success) successCount++;
+    }
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Downloading $successCount track${successCount == 1 ? '' : 's'}',
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
       ),
     );
   }
