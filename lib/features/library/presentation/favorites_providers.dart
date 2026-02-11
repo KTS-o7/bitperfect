@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:bitperfect/features/library/data/favorites_repository_impl.dart';
@@ -18,10 +19,15 @@ class FavoritesNotifier extends StateNotifier<FavoritesState> {
   final FavoritesRepository _repository;
 
   Future<void> _loadFavorites() async {
-    await _repository.init();
-    final tracks = await _repository.getAll();
-    final ids = tracks.map((t) => t.id).toSet();
-    state = FavoritesState(tracks: tracks, favoriteIds: ids);
+    try {
+      await _repository.init();
+      final tracks = await _repository.getAll();
+      final ids = tracks.map((t) => t.id).toSet();
+      state = FavoritesState(tracks: tracks, favoriteIds: ids);
+    } catch (e) {
+      debugPrint('[BitPerfect] Failed to load favorites: $e');
+      state = const FavoritesState(); // Gracefully degrade to empty state
+    }
   }
 
   bool isFavorite(int trackId) => state.favoriteIds.contains(trackId);
@@ -45,10 +51,7 @@ class FavoritesNotifier extends StateNotifier<FavoritesState> {
 
 /// Immutable snapshot of the favorites state.
 class FavoritesState {
-  const FavoritesState({
-    this.tracks = const [],
-    this.favoriteIds = const {},
-  });
+  const FavoritesState({this.tracks = const [], this.favoriteIds = const {}});
 
   final List<Track> tracks;
   final Set<int> favoriteIds;
@@ -57,5 +60,5 @@ class FavoritesState {
 /// The main favorites state provider.
 final favoritesProvider =
     StateNotifierProvider<FavoritesNotifier, FavoritesState>((ref) {
-  return FavoritesNotifier(ref.watch(favoritesRepositoryProvider));
-});
+      return FavoritesNotifier(ref.watch(favoritesRepositoryProvider));
+    });
