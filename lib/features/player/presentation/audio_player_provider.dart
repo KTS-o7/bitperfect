@@ -244,6 +244,12 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   /// Number of consecutive stall checks with no progress.
   int _stallCheckCount = 0;
 
+  /// Number of stall recovery attempts for the current track.
+  int _stallRecoveryAttempts = 0;
+
+  /// Maximum stall recovery attempts before giving up.
+  static const int _maxStallRecoveryAttempts = 3;
+
   /// Whether playback was active before an interruption (for resume logic).
   bool _wasPlayingBeforeInterruption = false;
 
@@ -459,6 +465,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   Future<void> play(Track track) async {
     _retryCount = 0;
     _rebufferCount = 0; // Reset rebuffer count on new track
+    _stallRecoveryAttempts = 0; // Reset stall recovery attempts on new track
     _wasPlayingBeforeBuffer = false;
     state = state.copyWith(
       status: PlaybackState.loading,
@@ -589,6 +596,9 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       await _player.setAudioSource(AudioSource.uri(Uri.parse(manifest.url)));
       await _player.seek(position);
       _player.play();
+
+      // Recovery successful, reset stall attempts counter
+      _stallRecoveryAttempts = 0;
     } catch (e) {
       if (mounted) {
         state = state.copyWith(
@@ -606,6 +616,23 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
 
     if (track == null || !mounted) return;
 
+    // Check if we've exceeded retry limit
+    _stallRecoveryAttempts++;
+    if (_stallRecoveryAttempts > _maxStallRecoveryAttempts) {
+      debugPrint('[BitPerfect] Max stall recovery attempts reached');
+      state = state.copyWith(
+        status: PlaybackState.error,
+        errorMessage:
+            'Playback stalled. Please check your connection and try again.',
+      );
+      _stallRecoveryAttempts = 0;
+      return;
+    }
+
+    debugPrint(
+      '[BitPerfect] Stall recovery attempt $_stallRecoveryAttempts/$_maxStallRecoveryAttempts',
+    );
+
     // First try: just call play() again
     try {
       await _player.play();
@@ -616,6 +643,9 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         // Still stalled, try full recovery
         debugPrint('[BitPerfect] Simple play() failed, doing full recovery');
         await _recoverPlayback(track, position);
+      } else {
+        // Recovery successful, reset attempts counter
+        _stallRecoveryAttempts = 0;
       }
     } catch (e) {
       debugPrint('[BitPerfect] Stall recovery failed: $e');
