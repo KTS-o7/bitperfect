@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -85,6 +86,9 @@ class _ResumePlaybackPromptState extends ConsumerState<ResumePlaybackPrompt>
   late AnimationController _animationController;
   late Animation<Offset> _slideAnimation;
 
+  /// Timer for auto-dismissing the prompt.
+  Timer? _autoDismissTimer;
+
   @override
   void initState() {
     super.initState();
@@ -101,7 +105,7 @@ class _ResumePlaybackPromptState extends ConsumerState<ResumePlaybackPrompt>
         );
 
     // Auto-dismiss after 10 seconds
-    Future.delayed(const Duration(seconds: 10), () {
+    _autoDismissTimer = Timer(const Duration(seconds: 10), () {
       if (mounted && !_dismissed && !_resuming) {
         _dismiss();
       }
@@ -110,6 +114,7 @@ class _ResumePlaybackPromptState extends ConsumerState<ResumePlaybackPrompt>
 
   @override
   void dispose() {
+    _autoDismissTimer?.cancel();
     _animationController.dispose();
     super.dispose();
   }

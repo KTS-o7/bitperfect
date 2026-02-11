@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -303,6 +304,15 @@ class _SyncedLyricsViewState extends State<_SyncedLyricsView> {
   static const double _lineHeight = 56.0;
   static const double _topPadding = 120.0;
 
+  /// Timer for resetting user scroll state after manual interaction.
+  Timer? _scrollResetTimer;
+
+  @override
+  void dispose() {
+    _scrollResetTimer?.cancel();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(covariant _SyncedLyricsView oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -347,8 +357,11 @@ class _SyncedLyricsViewState extends State<_SyncedLyricsView> {
           widget.onUserScrollStateChanged(true);
         } else if (notification is ScrollEndNotification) {
           // Resume auto-scroll after a short delay.
-          Future.delayed(const Duration(seconds: 3), () {
-            widget.onUserScrollStateChanged(false);
+          _scrollResetTimer?.cancel();
+          _scrollResetTimer = Timer(const Duration(seconds: 3), () {
+            if (mounted) {
+              widget.onUserScrollStateChanged(false);
+            }
           });
         }
         return false;
