@@ -25,6 +25,7 @@ import 'package:bitperfect/features/player/presentation/sleep_timer_provider.dar
 import 'package:bitperfect/features/search/presentation/search_providers.dart';
 import 'package:bitperfect/features/stats/data/listening_record.dart';
 import 'package:bitperfect/features/stats/data/listening_stats_repository.dart';
+import 'package:bitperfect/features/downloads/presentation/downloads_providers.dart';
 import 'package:bitperfect/main.dart';
 
 // ---------------------------------------------------------------------------
@@ -504,6 +505,34 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       bufferedPosition: Duration.zero,
     );
 
+    // Check if track is downloaded locally
+    final localPath = await _qualityRef
+        .read(downloadsProvider.notifier)
+        .getLocalPath(track.id);
+
+    if (localPath != null) {
+      debugPrint('[BitPerfect] Playing from local file: $localPath');
+      try {
+        await _playFromLocalFile(localPath, track);
+
+        // Record to play history.
+        _qualityRef.read(historyProvider.notifier).record(track);
+
+        // Start listening stats tracking.
+        _startListeningSession(track);
+
+        // Save playback state for resume.
+        _savePlaybackState();
+
+        return;
+      } catch (e) {
+        debugPrint(
+          '[BitPerfect] Failed to play local file, falling back to stream: $e',
+        );
+        // Fall through to streaming
+      }
+    }
+
     final preferredTier = _qualityRef.read(qualityPreferenceProvider);
     final manifest = await _resolveWithFallback(track.id, preferredTier);
 
@@ -529,6 +558,27 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       if (!mounted) return;
       _setError(e);
     }
+  }
+
+  /// Plays audio from a local file path.
+  Future<void> _playFromLocalFile(String filePath, Track track) async {
+    await _player.setFilePath(filePath);
+    _player.play();
+
+    // Update the OS media notification with track metadata.
+    _audioHandler.setMediaItemFromTrack(
+      title: track.title,
+      artist: track.primaryArtist,
+      album: track.albumTitle ?? '',
+      duration: Duration(seconds: track.duration),
+      artUri: track.coverArtId != null
+          ? Uri.parse(
+              '${ApiConstants.imageBaseUrl}/'
+              '${track.coverArtId!.replaceAll('-', '/')}/'
+              '${ApiConstants.defaultImageSize}x${ApiConstants.defaultImageSize}.jpg',
+            )
+          : null,
+    );
   }
 
   /// Plays a specific item from the queue by its [queueId].

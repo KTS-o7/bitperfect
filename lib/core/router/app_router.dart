@@ -15,6 +15,7 @@ import 'package:bitperfect/features/library/presentation/history_page.dart';
 import 'package:bitperfect/features/artist/presentation/artist_detail_page.dart';
 import 'package:bitperfect/features/playlists/presentation/playlists_page.dart';
 import 'package:bitperfect/features/playlists/presentation/playlist_detail_page.dart';
+import 'package:bitperfect/features/downloads/presentation/downloads_page.dart';
 import 'package:bitperfect/features/player/presentation/mini_player.dart';
 import 'package:bitperfect/features/player/presentation/resume_playback_prompt.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
@@ -98,6 +99,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/history',
             name: 'history',
             builder: (context, state) => const HistoryPage(),
+          ),
+
+          // -- Downloads (accessible via settings) ---------------------------
+          GoRoute(
+            path: '/downloads',
+            name: 'downloads',
+            builder: (context, state) => const DownloadsPage(),
           ),
 
           // -- Settings -----------------------------------------------------
@@ -282,15 +290,14 @@ class _MiniPlayerShell extends ConsumerWidget {
     // Handle sub-routes - map detail pages to their parent nav item
     // /album/:id, /artist/:id -> Search (index 1)
     // /playlist/:id -> Playlists (index 2)
-    // /history -> Settings (index 4) - accessed from settings
-    // /stats -> Settings (index 4) - accessed from settings
+    // /history, /stats, /downloads -> Settings (index 4) - accessed from settings
     if (path.startsWith('/album/') || path.startsWith('/artist/')) {
       return 1; // Search
     }
     if (path.startsWith('/playlist/')) {
       return 2; // Playlists
     }
-    if (path == '/history' || path == '/stats') {
+    if (path == '/history' || path == '/stats' || path == '/downloads') {
       return 4; // Settings
     }
 

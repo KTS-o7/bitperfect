@@ -982,6 +982,17 @@ class _AboutSection extends StatelessWidget {
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
+            leading: Icon(Icons.download_rounded, color: colorScheme.primary),
+            title: const Text('Downloads'),
+            subtitle: const Text('Manage offline tracks'),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            onTap: () => context.push('/downloads'),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          ListTile(
             leading: Icon(Icons.code_outlined, color: colorScheme.primary),
             title: const Text('Open Source Licenses'),
             subtitle: const Text('Third-party library attributions'),

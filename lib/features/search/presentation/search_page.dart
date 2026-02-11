@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:bitperfect/core/constants/app_defaults.dart';
+import 'package:bitperfect/features/downloads/presentation/downloads_providers.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/features/playlists/presentation/widgets/add_to_playlist_sheet.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
@@ -442,6 +443,22 @@ class _TrackResultListState extends ConsumerState<_TrackResultList> {
               onTap: () {
                 Navigator.pop(context);
                 showAddToPlaylistSheet(context, track);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.download_rounded, color: colorScheme.primary),
+              title: const Text('Download'),
+              onTap: () {
+                final messenger = ScaffoldMessenger.of(context);
+                Navigator.pop(context);
+                ref.read(downloadsProvider.notifier).download(track);
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text('Downloading "${track.title}"'),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
               },
             ),
           ],

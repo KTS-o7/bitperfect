@@ -16,6 +16,7 @@ import 'package:bitperfect/features/player/presentation/audio_handler.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/features/stats/data/listening_record.dart';
 import 'package:bitperfect/features/playlists/data/playlist.dart';
+import 'package:bitperfect/features/downloads/data/download_record.dart';
 
 /// Provider for the PreferencesService, available app-wide.
 final preferencesServiceProvider = Provider<PreferencesService>((ref) {
@@ -43,6 +44,8 @@ void main() {
       Hive.registerAdapter(ListeningRecordAdapter());
       Hive.registerAdapter(AggregatedDayStatsAdapter());
       Hive.registerAdapter(PlaylistAdapter());
+      Hive.registerAdapter(DownloadRecordAdapter());
+      Hive.registerAdapter(DownloadStatusAdapter());
 
       // -- SharedPreferences initialization -----------------------------------
       final sharedPrefs = await SharedPreferences.getInstance();

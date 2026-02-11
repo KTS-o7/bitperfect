@@ -8,6 +8,7 @@ import 'package:bitperfect/features/album/domain/album_detail.dart';
 import 'package:bitperfect/features/player/presentation/audio_player_provider.dart';
 import 'package:bitperfect/features/playlists/presentation/widgets/add_to_playlist_sheet.dart';
 import 'package:bitperfect/features/search/domain/track.dart';
+import 'package:bitperfect/features/downloads/presentation/downloads_providers.dart';
 import 'package:bitperfect/shared/widgets/cover_art_image.dart';
 import 'package:bitperfect/shared/widgets/error_display.dart';
 
@@ -224,6 +225,23 @@ class _AlbumDetailContent extends ConsumerWidget {
               onTap: () {
                 Navigator.pop(context);
                 showAddToPlaylistSheet(context, track);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.download_rounded, color: colorScheme.primary),
+              title: const Text('Download'),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                final messenger = ScaffoldMessenger.of(context);
+                Navigator.pop(context);
+                ref.read(downloadsProvider.notifier).download(track);
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text('Downloading "${track.title}"'),
+                    behavior: SnackBarBehavior.floating,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
               },
             ),
           ],
