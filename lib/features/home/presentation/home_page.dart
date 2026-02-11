@@ -79,7 +79,27 @@ class _TopArtistsSection extends ConsumerWidget {
 
     return statsAsync.when(
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, stack) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline, color: colorScheme.error, size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Could not load top artists',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colorScheme.error),
+              ),
+            ),
+            TextButton(
+              onPressed: () => ref.invalidate(listeningStatsProvider),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
       data: (stats) {
         if (stats.topArtists.isEmpty) return const SizedBox.shrink();
 
