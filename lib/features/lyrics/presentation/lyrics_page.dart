@@ -54,130 +54,139 @@ class _LyricsPageState extends ConsumerState<LyricsPage> {
         ),
         actions: const [],
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // -- Blurred artwork background ------------------------------------
-          if (track?.coverArtId != null)
-            _BlurredBackground(coverArtId: track!.coverArtId!),
+      body: Builder(
+        builder: (context) {
+          final coverArtId = track?.coverArtId;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // -- Blurred artwork background ------------------------------------
+              if (coverArtId != null)
+                _BlurredBackground(coverArtId: coverArtId),
 
-          // Dark overlay for readability.
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.6),
-                  Colors.black.withValues(alpha: 0.85),
-                  Colors.black.withValues(alpha: 0.95),
-                ],
-              ),
-            ),
-          ),
-
-          // -- Content -------------------------------------------------------
-          SafeArea(
-            child: Column(
-              children: [
-                // Track info header.
-                if (track != null) _TrackHeader(track: track),
-
-                // Lyrics body.
-                Expanded(
-                  child: lyricsAsync.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(
-                        color: Colors.white54,
-                        strokeWidth: 2,
-                      ),
-                    ),
-                    error: (error, _) => Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.music_off_outlined,
-                              color: Colors.white38,
-                              size: 48,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Unable to load lyrics',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(color: Colors.white70),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Please try again later.',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: Colors.white38),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 24),
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                ref.invalidate(currentLyricsProvider);
-                              },
-                              icon: const Icon(Icons.refresh, size: 18),
-                              label: const Text('Retry'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white70,
-                                side: const BorderSide(color: Colors.white38),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    data: (lyrics) {
-                      if (lyrics == null || lyrics.lines.isEmpty) {
-                        return Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.music_note_outlined,
-                                color: Colors.white24,
-                                size: 64,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'No lyrics available',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(color: Colors.white38),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-
-                      if (lyrics.isTimeSynced) {
-                        return _SyncedLyricsView(
-                          lyrics: lyrics,
-                          position: position,
-                          scrollController: _scrollController,
-                          lastScrolledToIndex: _lastScrolledToIndex,
-                          userIsScrolling: _userIsScrolling,
-                          onScrolledToIndex: (index) {
-                            _lastScrolledToIndex = index;
-                          },
-                          onUserScrollStateChanged: (isScrolling) {
-                            _userIsScrolling = isScrolling;
-                          },
-                        );
-                      } else {
-                        return _StaticLyricsView(lyrics: lyrics);
-                      }
-                    },
+              // Dark overlay for readability.
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.6),
+                      Colors.black.withValues(alpha: 0.85),
+                      Colors.black.withValues(alpha: 0.95),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+
+              // -- Content -------------------------------------------------------
+              SafeArea(
+                child: Column(
+                  children: [
+                    // Track info header.
+                    if (track != null) _TrackHeader(track: track),
+
+                    // Lyrics body.
+                    Expanded(
+                      child: lyricsAsync.when(
+                        loading: () => const Center(
+                          child: CircularProgressIndicator(
+                            color: Colors.white54,
+                            strokeWidth: 2,
+                          ),
+                        ),
+                        error: (error, _) => Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.music_off_outlined,
+                                  color: Colors.white38,
+                                  size: 48,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Unable to load lyrics',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(color: Colors.white70),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Please try again later.',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: Colors.white38),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 24),
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    ref.invalidate(currentLyricsProvider);
+                                  },
+                                  icon: const Icon(Icons.refresh, size: 18),
+                                  label: const Text('Retry'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.white70,
+                                    side: const BorderSide(
+                                      color: Colors.white38,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        data: (lyrics) {
+                          if (lyrics == null || lyrics.lines.isEmpty) {
+                            return Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.music_note_outlined,
+                                    color: Colors.white24,
+                                    size: 64,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'No lyrics available',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(color: Colors.white38),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+
+                          if (lyrics.isTimeSynced) {
+                            return _SyncedLyricsView(
+                              lyrics: lyrics,
+                              position: position,
+                              scrollController: _scrollController,
+                              lastScrolledToIndex: _lastScrolledToIndex,
+                              userIsScrolling: _userIsScrolling,
+                              onScrolledToIndex: (index) {
+                                _lastScrolledToIndex = index;
+                              },
+                              onUserScrollStateChanged: (isScrolling) {
+                                _userIsScrolling = isScrolling;
+                              },
+                            );
+                          } else {
+                            return _StaticLyricsView(lyrics: lyrics);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
